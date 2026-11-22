@@ -66,7 +66,7 @@ class ChargeTransferResistance(pybop.BaseSimulator):
                 * sto_e ** (1 - alpha)
             )
             Rct = np.divide(
-                Rct_typ, 2 * j0, out=np.full_like(j0, np.inf), where=j0 != 0
+                Rct_typ, 2**omega * j0, out=np.full_like(j0, np.inf), where=j0 != 0
             )
 
             sol = pybop.Solution(inputs)
@@ -146,7 +146,7 @@ for cell in get_cells():
 
     # Round and display results
     alpha, omega, sto_e, Rct_typ = simulator.get_model_parameters(inputs)
-    print("Typical charge transfer resistance [mOhm]:", Rct_typ)
+    print("Typical charge transfer resistance [mOhm]:", Rct_typ * 1e3)
     print("Charge transfer coefficient:", alpha)
     print("Charge transfer ideality factor:", omega)
     print(r"RMSE [m$\Omega$]:", result.best_cost, end="\n\n")
@@ -155,6 +155,7 @@ for cell in get_cells():
     fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
     ax.set_xlabel(f"{dominant_electrode} electrode stoichiometry")
     ax.set_ylabel(r"Charge transfer resistance [m$\Omega$]")
+    ax.yaxis.set_label_coords(-0.07, 0.5)
     ax.scatter(sto_values, Rct_values * 1e3, label="ECM fits")
     Rct_fit = simulator.solve(inputs)["Charge transfer resistance [Ohm]"].data
     sto_range = np.linspace(0.03, 0.97, 95)
@@ -180,7 +181,7 @@ for cell in get_cells():
         * param["Ambient temperature [K]"]
         / pybamm.constants.F.value
     )
-    tau_ct = (3 * Q_th * Rct_typ) / (2 * RT_F)
+    tau_ct = (3 * Q_th * Rct_typ) / (2**omega * RT_F)
 
     # Update and save parameters
     other_electrode = "Positive" if dominant_electrode == "Negative" else "Negative"
