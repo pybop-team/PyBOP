@@ -47,7 +47,7 @@ def get_cells(match: str = "C0"):
     cells = []
     for archive in cell_archives:
         cell = pyprobe.load_archive(str(archive.parent))
-        if match in cell.info["Cell label"]:
+        if match in f"{cell.info['Cell type']} {cell.info['Cell label']}":
             cell.info["Archive"] = archive.parent
             cells.append(cell)
 
