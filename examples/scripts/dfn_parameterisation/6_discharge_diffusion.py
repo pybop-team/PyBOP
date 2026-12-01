@@ -77,8 +77,9 @@ for cell in get_cells():
 
     # Prepare to plot the data
     fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
-    ax.set_xlabel(x_variable)
+    ax.set_xlabel(x_variable.replace("capacity [A.h]", "throughput [A.h]"))
     ax.set_ylabel("Voltage [V]")
+    ax.yaxis.set_label_coords(-0.09, 0.5)
 
     # Define the shared parameters
     model_param.update(
