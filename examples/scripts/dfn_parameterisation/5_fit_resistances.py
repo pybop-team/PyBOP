@@ -50,6 +50,17 @@ OCP_type = "pOCP"
 
 
 class R_CPE(pybop.BaseSimulator):
+    """
+    Simulates the impedance of a constant phase element (CPE) and parallel
+    resistance in series with another resistor as a function of frequency.
+
+    The complex impedance is calculated as:
+    Z(f) = R0 + R1 / (1 + R1 * Q1 * (2j * pi * f) ^ a1)
+
+    with equivalent capacitance given by:
+    C1 = [Q1 * R1 ^ (1 - a1)] ^ (1 / a1)
+    """
+
     def __init__(self, parameter_values, dataset):
         self._parameter_values = parameter_values.copy()
         super().__init__(parameters=self._parameter_values)
@@ -57,11 +68,11 @@ class R_CPE(pybop.BaseSimulator):
 
     def get_model_parameters(self, inputs):
         param = self._parameter_values.copy()
-        param.update(inputs)
+        param.update(inputs or {})
         R0 = param.evaluate(param["Series resistance [Ohm]"])
-        R1 = param.evaluate(param["CPE resistance [Ohm]"])  # soc-dependent
+        R1 = param.evaluate(param["CPE resistance [Ohm]"])
         C1 = param.evaluate(param["CPE capacitance [F]"])
-        a1 = param.evaluate(param["CPE exponent"])  # soc-dependent
+        a1 = param.evaluate(param["CPE exponent"])
 
         # Get the CPE constant from the equivalent capacitance
         Q1 = C1**a1 / (R1 ** (1 - a1)) if R1 > 0 else np.inf

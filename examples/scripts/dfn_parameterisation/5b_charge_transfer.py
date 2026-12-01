@@ -38,6 +38,17 @@ else:
 
 
 class ChargeTransferResistance(pybop.BaseSimulator):
+    """
+    Simulates the charge transfer resistance as a function of stoichiometry
+    based on a multiphase Butler-Volmer reaction rate.
+
+    The charge transfer resistance is calculated as:
+    Rct = Rct_typ / (2**omega * j0)
+
+    with the dimensionless exchange rate given by:
+    j0 = [sto ^ (alpha * omega)] * [(sto_e * (1 - sto) ^ omega) ^ (1 - alpha)]
+    """
+
     def __init__(self, parameter_values, dataset, electrode: str):
         self._parameter_values = parameter_values.copy()
         super().__init__(parameters=self._parameter_values)
@@ -46,7 +57,7 @@ class ChargeTransferResistance(pybop.BaseSimulator):
 
     def get_model_parameters(self, inputs):
         param = self._parameter_values.copy()
-        param.update(inputs)
+        param.update(inputs or {})
         Domain = self.electrode.capitalize()
         alpha = param[f"{Domain} electrode charge transfer coefficient"]
         omega = param[f"{Domain} electrode charge transfer ideality factor"]
