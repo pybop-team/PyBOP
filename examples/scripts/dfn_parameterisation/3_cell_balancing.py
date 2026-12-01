@@ -217,7 +217,7 @@ for cell in get_cells():
             {
                 "Cell capacity [A.h]": Q_scale,
                 "pOCV constant current [A]": current,
-                "pOCV dynamic efficiency:": DE,
+                "pOCV dynamic efficiency": DE,
             }
         )
 
