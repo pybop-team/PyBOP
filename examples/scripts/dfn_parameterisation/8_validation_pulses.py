@@ -4,6 +4,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import polars as pl
 import pybamm
 import scienceplots  # noqa: F401
 
@@ -57,17 +58,22 @@ for cell in get_cells():
     for direction, init_dod in zip(["discharge", "charge"], [0.1, 1.0], strict=False):
         procedure = cell.procedure["Validation pulses " + direction]
         experiment_name = procedure.experiment_names[-1]
-        cycle_info = procedure.experiment(experiment_name).cycle_info
-        N_cycles = 1 if cycle_info == [] else cycle_info[0][-1]
+
+        # Remove trailing data
+        if direction == "discharge":
+            expr = pl.col("Event") > pl.col("Event").max() - (
+                1 if cell_label == "C01" else 2
+            )
+            final_step = procedure.lf.filter(expr & (pl.col("Current [A]") == 0))
+            final_time = final_step.select("Time [s]").first().collect().item()
+            procedure.lf = procedure.lf.filter(pl.col("Time [s]") < final_time)
 
         # Select the independent variable for plotting
         x_variable = "Time [h]" if direction == "charge" else "Discharge capacity [A.h]"
 
         # Get the data
         dataset = pybop.import_pyprobe_result(
-            filter_with_preceding_row(
-                procedure, experiment=experiment_name, cycle=range(N_cycles)
-            )
+            filter_with_preceding_row(procedure, experiment=experiment_name)
         )
         initial_capacity = dataset["Discharge capacity [A.h]"][0]
         dataset["Discharge capacity [A.h]"] = (
@@ -77,15 +83,6 @@ for cell in get_cells():
         if direction == "charge" and x_variable == "Discharge capacity [A.h]":
             x_variable = "Charge capacity [A.h]"
             dataset[x_variable] = -dataset["Discharge capacity [A.h]"]
-
-        # Plot the data
-        fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
-        ax.set_xlabel(x_variable.replace("capacity [A.h]", "throughput [A.h]"))
-        ax.set_ylabel("Voltage [V]")
-        ax.yaxis.set_label_coords(-0.08, 0.5)
-        x_data = dataset[x_variable]
-        x, y = downsample(x_data, dataset["Voltage [V]"], tol_x=np.max(x_data) / 500)
-        ax.plot(x, y, ls=":", linewidth=1.4, color="tab:green", label="Data")
 
         """ Validate per direction for now. Later decide how to deal with hysteresis """
         other_direction = "discharge" if direction == "charge" else "charge"
@@ -115,6 +112,17 @@ for cell in get_cells():
         )
 
         for model in models:
+            # Plot the data
+            fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+            ax.set_xlabel(x_variable.replace("capacity [A.h]", "throughput [A.h]"))
+            ax.set_ylabel("Voltage [V]")
+            ax.yaxis.set_label_coords(-0.08, 0.5)
+            x_data = dataset[x_variable]
+            x, y = downsample(
+                x_data, dataset["Voltage [V]"], tol_x=np.max(x_data) / 500
+            )
+            ax.plot(x, y, ls=":", linewidth=1.4, color="tab:green", label="Data")
+
             # Without electrolyte conductivity, use series resistance directly
             if isinstance(
                 model, pybop.lithium_ion.GroupedSPM | pybop.lithium_ion.GroupedSPMe
