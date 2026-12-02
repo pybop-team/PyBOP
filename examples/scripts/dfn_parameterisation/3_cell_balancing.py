@@ -61,6 +61,17 @@ apply_offset = True
 
 
 class OCVBalance(pybop.BaseSimulator):
+    """
+    Simulates the open-circuit voltage as a function of state-of-charge (SoC)
+    given the positive and negative electrode open-circuit potentials.
+
+    The open-circuit voltage is calculated as:
+    V(SoC, current) = U_p(sto_p) - U_-(sto_n) - R_cell * current
+
+    where sto = x_0 + (x_100 - x_0) * SoC for each electrode and the current
+    is positive on discharge.
+    """
+
     def __init__(self, parameter_values, dataset, direction: str, OCP_type: str):
         self._parameter_values = parameter_values.copy()
         super().__init__(parameters=self._parameter_values)
@@ -73,19 +84,18 @@ class OCVBalance(pybop.BaseSimulator):
 
     def get_model_parameters(self, inputs):
         param = self._parameter_values.copy()
-        param.update(inputs)
-        Q = param["Cell capacity [A.h]"]
+        param.update(inputs or {})
         x_0 = param[f"Minimum negative stoichiometry ({self.direction})"]
         x_100 = param["Maximum negative stoichiometry"]
         y_100 = param["Minimum positive stoichiometry"]
         y_0 = param[f"Maximum positive stoichiometry ({self.direction})"]
         Rc = param[f"Cell resistance ({self.direction}) [Ohm]"]
-        return Q, x_0, x_100, y_100, y_0, Rc
+        return x_0, x_100, y_100, y_0, Rc
 
     def solve_batch(self, inputs, calculate_sensitivities: bool = False):
         solutions = []
         for x in inputs:
-            Q, x_0, x_100, y_100, y_0, Rc = self.get_model_parameters(x)
+            x_0, x_100, y_100, y_0, Rc = self.get_model_parameters(x)
             soc = self.domain_data
             positive_voltage = self.positive_ocp_function(y_0 + (y_100 - y_0) * soc)
             negative_voltage = self.negative_ocp_function(x_0 + (x_100 - x_0) * soc)
@@ -115,17 +125,6 @@ for cell in get_cells():
     electrode stoichiometry.
     """
 
-    # Define parameters that are shared between charge and discharge branches
-    Q_nom = cell.info["Nominal cell capacity [A.h]"]
-    sto_n_100 = pybop.Parameter(initial_value=0.98, bounds=[0.7, 1])
-    sto_p_100 = pybop.Parameter(initial_value=0.02, bounds=[0, 0.1])
-
-    # Prepare a plot
-    fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
-    ax.set_xlabel("State of charge")
-    ax.set_ylabel("Voltage [V]")
-    ax.set_title(cell_type)
-
     # Prepare a plot for validation
     fig_v, ax_v = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
     ax_v.set_ylabel("Voltage [V]")
@@ -148,12 +147,21 @@ for cell in get_cells():
         label="Full-cell data",
     )
 
+    # Define parameters that are shared between charge and discharge branches
+    Q_nom = cell.info["Nominal cell capacity [A.h]"]
+    sto_n_100 = pybop.Parameter(initial_value=0.98, bounds=[0.7, 1])
+    sto_p_100 = pybop.Parameter(initial_value=0.02, bounds=[0, 0.1])
+
+    # Prepare a plot
+    fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+    ax.set_xlabel("State of charge")
+    ax.set_ylabel("Voltage [V]")
+    ax.set_title(cell_type)
+
     directions = ["charge", "discharge"]
     params = []
     datasets = []
     problems = []
-    DEs = []
-    currents = []
     for i, direction in enumerate(directions):
         # Load the parameters and experiment
         with open(cell_path / f"params_{direction}.pickle", "rb") as file:
@@ -204,6 +212,15 @@ for cell in get_cells():
             DE = np.minimum(inverse_ocv_interpolant(V_relax), 1.0)
         Q_scale = DE * Q_meas
 
+        # Store measured parameters
+        model_param.update(
+            {
+                "Cell capacity [A.h]": Q_scale,
+                "pOCV constant current [A]": current,
+                "pOCV dynamic efficiency": DE,
+            }
+        )
+
         # Define the state of charge based on the measured charge throughput
         dataset["SoC"] = (
             0.0 if direction == "charge" else 1.0
@@ -213,7 +230,6 @@ for cell in get_cells():
         # Define optimisation parameters
         model_param.update(
             {
-                "Cell capacity [A.h]": Q_scale,
                 f"Minimum negative stoichiometry ({direction})": pybop.Parameter(
                     initial_value=0.02, bounds=[0, 0.1]
                 ),
@@ -246,8 +262,6 @@ for cell in get_cells():
         params.append(model_param)
         datasets.append(dataset)
         problems.append(problem)
-        DEs.append(DE)
-        currents.append(current)
 
     # Optimise the charge and discharge branches together
     ocv_problem = pybop.MetaProblem(*problems)
@@ -256,8 +270,8 @@ for cell in get_cells():
     result = optim.run()
     print(result, end="\n\n")
 
-    for direction, model_param, dataset, problem, DE, current in zip(
-        directions, params, datasets, problems, DEs, currents, strict=False
+    for direction, model_param, dataset, problem in zip(
+        directions, params, datasets, problems, strict=False
     ):
         print("Direction:", direction)
 
@@ -266,9 +280,10 @@ for cell in get_cells():
         model_param.update(inputs)
 
         # Obtain the parameters
-        Q_scale, x_0, x_100, y_100, y_0, Rc = problem.simulator.get_model_parameters(
-            inputs
-        )
+        Q_scale = model_param["Cell capacity [A.h]"]
+        current = model_param["pOCV constant current [A]"]
+        DE = model_param["pOCV dynamic efficiency"]
+        x_0, x_100, y_100, y_0, Rc = problem.simulator.get_model_parameters(inputs)
         print(
             "Stoichiometry limits:",
             [float(np.round(x * 100, decimals=3)) for x in [x_0, x_100, y_100, y_0]],

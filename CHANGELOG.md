@@ -2,6 +2,7 @@
 
 ## Features
 
+- [#1046](https://github.com/pybop-team/PyBOP/pull/1046) - Adds example script for electrolyte parameterisation.
 - [#978](https://github.com/pybop-team/PyBOP/pull/978) - Adds FoKL-GPy functionality for functional parameter estimation.
 - [#1040](https://github.com/pybop-team/PyBOP/pull/1040) - Adds example scripts for validation and parameter statistics.
 - [#1038](https://github.com/pybop-team/PyBOP/pull/1038) - Stores the `reason` for a `FailedSolution` and updates the `pybamm.RecommendedSolver` to return the error on failure.
