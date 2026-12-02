@@ -9,10 +9,37 @@ import pybop
 PROCEDURE_DIR = Path("examples") / "scripts/synthetic_data/procedures"
 
 
+class TestParameterUtils:
+    """
+    A class to test parameter sets.
+    """
+
+    pytestmark = pytest.mark.unit
+
+    def test_set_formation_concentrations(self):
+        parameter_values = pybamm.ParameterValues("Chen2020")
+        pybop.pybamm.set_formation_concentrations(parameter_values)
+
+        InitialCn = "Initial concentration in negative electrode [mol.m-3]"
+        InitialCp = "Initial concentration in positive electrode [mol.m-3]"
+
+        parameter_values.set_initial_state(0.5)
+        cn_half = parameter_values[InitialCn]
+        cp_half = parameter_values[InitialCp]
+
+        parameter_values.set_initial_state(1.0)
+        assert parameter_values[InitialCn] > cn_half
+        assert parameter_values[InitialCp] < cp_half
+
+        parameter_values.set_initial_state(0.0)
+        assert parameter_values[InitialCn] < cn_half
+        assert parameter_values[InitialCp] > cp_half
+
+
 @pytest.mark.skipif(
     sys.version_info >= (3, 13), reason="requires a python version < 3.13"
 )
-class TestPybammUtils:
+class TestSyntheticUtils:
     """
     A class to test the synthetic generation procedure.
     """
