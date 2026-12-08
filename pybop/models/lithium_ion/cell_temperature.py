@@ -168,8 +168,7 @@ class CellTemperature(BaseGroupedModel):
                 "Surface thermal mass [J/K]": 20,
                 "Cell heat transfer coefficient [W/K]": 0.05,
                 "Surface heat transfer coefficient [W/K]": 0.05,
-            },
-            check_already_exists=False,
+            }
         )
         return self.create_grouped_parameters(param)
 
