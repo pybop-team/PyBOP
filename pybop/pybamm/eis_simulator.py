@@ -482,7 +482,7 @@ class EISSimulator(BaseSimulator):
     @property
     def default_variables(self) -> list[str]:
         variables = ["Impedance [Ohm]"]
-        if self._acquisition_indices:
+        if self._acquisition_indices is not None:
             variables.extend(self._simulator.default_variables)
         return variables
 
