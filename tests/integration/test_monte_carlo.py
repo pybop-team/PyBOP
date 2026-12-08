@@ -24,7 +24,7 @@ class Test_Sampling_SPM:
     def setup(self):
         self.sigma = 1e-3
         self.ground_truth = np.clip(
-            pybop.add_noise(np.asarray([0.55, 0.55, 3e-3]), [5e-2, 5e-2, 1e-4]),
+            pybop.add_noise(np.asarray([0.5, 0.6, 3e-3]), [5e-2, 5e-2, 1e-4]),
             a_min=[0.4, 0.4, 1e-5],
             a_max=[0.7, 0.7, 1e-2],
         )
