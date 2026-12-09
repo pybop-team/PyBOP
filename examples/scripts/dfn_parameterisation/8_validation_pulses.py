@@ -46,6 +46,7 @@ model_options = {"surface form": "negative differential"}
 models = [
     pybop.lithium_ion.GroupedSPM(name="SPM", options=model_options),
     pybop.lithium_ion.GroupedSPMe(name="SPMe", options=model_options),
+    pybop.lithium_ion.GroupedDFN(name="DFN", options=model_options),
 ]
 output_variables = ["Time [s]", "Time [h]", "Voltage [V]", "Discharge capacity [A.h]"]
 
