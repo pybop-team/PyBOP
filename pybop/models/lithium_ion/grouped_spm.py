@@ -37,7 +37,7 @@ class GroupedSPM(BaseGroupedModel):
         options = model_kwargs.get("options", {})
         surface_form = options.pop("surface form", "algebraic")
         options["surface form"] = (
-            "differential"
+            "algebraic"  # skip processing of capacitance values
             if surface_form in ["negative differential", "positive differential"]
             else surface_form
         )

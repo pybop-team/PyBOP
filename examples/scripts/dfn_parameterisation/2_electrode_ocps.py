@@ -36,6 +36,7 @@ For each full-cell, load the half-cell pOCPs and add as interpolants to the para
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -60,7 +61,7 @@ for cell in get_cells():
 
     # Prepare a plot
     fig, ax = plt.subplots(1, 2, figsize=(5, 3), dpi=300)
-    fig.suptitle(cell_type)
+    fig.suptitle(cell_type, y=0.945)
     ax[0].set_ylabel("Voltage [V]")
     for i in range(2):
         ax[i].set_xlabel("Stoichiometry")
@@ -205,12 +206,19 @@ for cell in get_cells():
             with open(cell_path / f"params_{full_cell_direction}.pickle", "wb") as file:
                 pickle.dump(param, file)
 
-        ax[i].set_title(electrode, y=1.01, va="top", fontsize="small")
-        ax[i].legend()
+        ax[i].tick_params("x", which="both", direction="in", bottom=True, top=False)
+        ax[i].set_title(electrode, y=0.94, va="top", fontsize="small")
+        ax[i].legend(bbox_to_anchor=(0, 0, 1, 0.9))
 
-    fig.savefig(cell_path / f"{cell_label}_electrode_pOCPs.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_electrode_pOCPs.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_pOCP_validation.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_pOCP_validation.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

@@ -3,6 +3,8 @@
 ## Features
 
 - [#977](https://github.com/pybop-team/PyBOP/pull/977) - Updates the `lithium_ion` models to use flux boundary conditions and adds the `GroupedDFN` model.
+- [#1046](https://github.com/pybop-team/PyBOP/pull/1046) - Adds example script for electrolyte parameterisation.
+- [#978](https://github.com/pybop-team/PyBOP/pull/978) - Adds FoKL-GPy functionality for functional parameter estimation.
 - [#1040](https://github.com/pybop-team/PyBOP/pull/1040) - Adds example scripts for validation and parameter statistics.
 - [#1038](https://github.com/pybop-team/PyBOP/pull/1038) - Stores the `reason` for a `FailedSolution` and updates the `pybamm.RecommendedSolver` to return the error on failure.
 - [#975](https://github.com/pybop-team/PyBOP/pull/975) - Adds coupled GITT-EIS parameterisation: `pybop.pybamm.EISSimulator` accepts a `protocol` and computes an impedance spectrum about the state reached at each acquisition time. Adds the example script `gitt_eis.py`, updates `pybop.plot.nyquist` for subplots, and adds `equal_aspect` to the plotting backends.

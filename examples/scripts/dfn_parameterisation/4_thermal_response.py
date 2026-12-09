@@ -37,6 +37,7 @@ For each full-cell, estimate the thermal parameters by fitting the temperature e
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -126,7 +127,10 @@ for cell in get_cells():
     ocv_function = get_ocv_function(shift_param, OCP_type)
     ax_v.plot(soc, ocv_function(soc), label="OCV")
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_thermal_points.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_thermal_points.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
     # Define the OCP functions
     for electrode in ["Positive electrode", "Negative electrode"]:
@@ -223,71 +227,71 @@ for cell in get_cells():
     # Provide cell-specific initial values
     if cell_type == "LithiumWerks M1B":
         initial_values = [  # C08
-            2.51393602e01,
-            3.73928787e01,
-            3.75403053e-01,
-            3.63267815e-01,
-            -6.70529360e-04,
-            6.30304646e-02,
-            -5.71735448e-04,
-            -3.29303289e-04,
-            -3.47597781e-04,
-            -2.48047033e-04,
-            -2.24761317e-04,
-            -3.29335560e-04,
-            -1.70693066e-04,
-            -3.38005422e-04,
+            2.51393857e01,
+            3.73929329e01,
+            3.75222415e-01,
+            3.63262423e-01,
+            -6.70476306e-04,
+            6.30300853e-02,
+            -5.71904015e-04,
+            -3.29475505e-04,
+            -3.47680455e-04,
+            -2.48196818e-04,
+            -2.24867118e-04,
+            -3.29316032e-04,
+            -1.70694480e-04,
+            -3.38297157e-04,
         ]
     elif cell_type == "Molicel P45B":
         initial_values = [  # C07
-            1.39820755e00,
-            1.60002272e02,
-            3.99926243e-02,
-            7.35816442e-01,
-            -1.27415147e-03,
-            6.66433357e-02,
-            -9.73136847e-04,
-            -9.02538780e-04,
-            -7.60357406e-04,
-            -7.05476160e-04,
-            -8.03138690e-04,
-            -7.41881187e-04,
-            -7.39788016e-04,
-            -8.47107788e-04,
+            1.39701859e00,
+            1.60002178e02,
+            4.01377171e-02,
+            7.35698710e-01,
+            -1.26654399e-03,
+            6.66184522e-02,
+            -9.74879046e-04,
+            -9.01609712e-04,
+            -7.62854384e-04,
+            -7.04405349e-04,
+            -7.95095167e-04,
+            -7.41041060e-04,
+            -7.32163187e-04,
+            -8.48349897e-04,
         ]
     elif cell_type == "LG M50 Synthetic":
         initial_values = [
-            5.07188089e00,
-            4.07949072e01,
-            1.56556488e-01,
-            5.93242898e-02,
-            -4.04751633e-04,
-            1.19999087e-01,
-            5.19896327e-04,
-            3.67652039e-04,
-            4.00373608e-04,
-            2.36077551e-04,
-            3.39727570e-04,
-            2.80494186e-04,
-            -1.80232589e-04,
-            -6.01453524e-06,
+            5.36776151e00,
+            4.12496869e01,
+            8.91127348e-02,
+            5.91579960e-02,
+            -1.84982383e-04,
+            1.19961822e-01,
+            1.35556488e-03,
+            1.08638121e-03,
+            1.15094043e-03,
+            8.46009770e-04,
+            1.02051378e-03,
+            9.32622846e-04,
+            -5.01299959e-04,
+            -6.79418878e-05,
         ]
     elif cell_type == "Enertech SPB655060 Synthetic":
         initial_values = [
-            4.02487923e-02,
-            4.22616038e01,
-            6.70578752e-01,
-            2.18039161e-01,
-            -5.28150497e-04,
-            3.00461298e-02,
-            -4.73122270e-04,
-            -3.73105240e-04,
-            -3.08568057e-04,
-            -2.51359780e-04,
-            -2.56819393e-04,
-            -2.21431954e-04,
-            -1.61524511e-04,
-            -8.42979972e-05,
+            3.90915486e-02,
+            4.22716202e01,
+            6.68097610e-01,
+            2.17611201e-01,
+            -5.27194318e-04,
+            3.08884186e-02,
+            -4.79109325e-04,
+            -3.74916895e-04,
+            -3.06565715e-04,
+            -2.56265673e-04,
+            -2.53080284e-04,
+            -2.11944158e-04,
+            -1.60820761e-04,
+            -9.44515760e-05,
         ]
     else:
         initial_values = None
@@ -332,7 +336,10 @@ for cell in get_cells():
         ax.set_ylabel("Temperature [degC]")
         ax.legend()
         plt.grid(True)
-        fig.savefig(cell_path / f"{cell_label}_thermal_response_{i:02d}.png")
+        fig.savefig(
+            cell_path / f"{cell_label}_thermal_response_{i:02d}.{args.fig_format}",
+            pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+        )
 
         init_soc[i] = problem.simulator.parameter_values["Initial SoC"]
         init_temperature[i] = problem.simulator.parameter_values[
@@ -375,7 +382,10 @@ for cell in get_cells():
     ax.set_xlabel("State of charge")
     ax.set_ylabel("OCV entropic change [mV.K-1]")
 
-    fig.savefig(cell_path / f"{cell_label}_entropic_coefficient.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_entropic_coefficient.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

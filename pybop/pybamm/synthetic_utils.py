@@ -391,7 +391,7 @@ def _solve_eis_experiment(
                 if latest_solution is None
                 else (
                     latest_solution["Discharge capacity [A.h]"].data[-1] * -1,
-                    latest_solution["Terminal voltage [V]"].data[-1],
+                    latest_solution["Voltage [V]"].data[-1],
                 )
             )
             sweep_frame = _build_eis_sweep_dataframe(
