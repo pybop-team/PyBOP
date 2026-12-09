@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 import polars as pl
@@ -32,7 +32,7 @@ class OpenCircuitVoltage:
         )
 
 
-def get_cells(match: str = "C0"):
+def get_cells(match: Iterable[str] | str = "C0"):
     import pyprobe
 
     # Define paths relative to the pybop directory
@@ -45,9 +45,11 @@ def get_cells(match: str = "C0"):
     cell_archives = sorted(list(archive_root.rglob("metadata.json")))
 
     cells = []
+    match = [match] if isinstance(match, str) else match
     for archive in cell_archives:
         cell = pyprobe.load_archive(str(archive.parent))
-        if match in cell.info["Cell label"]:
+        cell_name = f"{cell.info['Cell type']} {cell.info['Cell label']}"
+        if any(s in cell_name for s in match):
             cell.info["Archive"] = archive.parent
             cells.append(cell)
 

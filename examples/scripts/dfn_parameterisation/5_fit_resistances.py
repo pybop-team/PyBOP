@@ -35,6 +35,7 @@ For each full-cell, estimate the charge transfer and series resistance by fittin
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -50,6 +51,17 @@ OCP_type = "pOCP"
 
 
 class R_CPE(pybop.BaseSimulator):
+    """
+    Simulates the impedance of a constant phase element (CPE) and parallel
+    resistance in series with another resistor as a function of frequency.
+
+    The complex impedance is calculated as:
+    Z(f) = R0 + R1 / (1 + R1 * Q1 * (2j * pi * f) ^ a1)
+
+    with equivalent capacitance given by:
+    C1 = [Q1 * R1 ^ (1 - a1)] ^ (1 / a1)
+    """
+
     def __init__(self, parameter_values, dataset):
         self._parameter_values = parameter_values.copy()
         super().__init__(parameters=self._parameter_values)
@@ -57,13 +69,13 @@ class R_CPE(pybop.BaseSimulator):
 
     def get_model_parameters(self, inputs):
         param = self._parameter_values.copy()
-        param.update(inputs)
+        param.update(inputs or {})
         R0 = param.evaluate(param["Series resistance [Ohm]"])
-        R1 = param.evaluate(param["CPE resistance [Ohm]"])  # soc-dependent
+        R1 = param.evaluate(param["CPE resistance [Ohm]"])
         C1 = param.evaluate(param["CPE capacitance [F]"])
         a1 = param.evaluate(param["CPE exponent"])
 
-        # Get the equivalent capacitance for the CPE
+        # Get the CPE constant from the equivalent capacitance
         Q1 = C1**a1 / (R1 ** (1 - a1)) if R1 > 0 else np.inf
         return R0, R1, Q1, a1
 
@@ -77,9 +89,7 @@ class R_CPE(pybop.BaseSimulator):
             )
 
             sol = pybop.Solution(inputs)
-            sol.set_solution_variable(
-                "Impedance [Ohm]", data=np.asarray(Z, dtype=np.complex128)
-            )
+            sol.set_solution_variable("Impedance [Ohm]", data=Z)
             solutions.append(sol)
         return solutions
 
@@ -116,6 +126,7 @@ for cell in get_cells():
 
     # Plot the given OCV
     fig_v, ax_v = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+    ax_v.set_title(cell_type)
     ax_v.set_xlabel("State of charge")
     ax_v.set_ylabel("Voltage [V]")
     soc = np.linspace(0, 1, 501)
@@ -133,14 +144,17 @@ for cell in get_cells():
     ocv_function = get_ocv_function(shift_param, OCP_type)
     ax_v.plot(soc, ocv_function(soc), label="OCV")
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_EIS_points.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_EIS_points.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
     # Set up Nyquist plot
-    fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+    fig, ax = plt.subplots(1, 1, figsize=(4.05, 3), dpi=300)
     ax.set_title(f"{cell_type}, Nyquist plot")
     ax.set_xlabel(r"Re(Z) [m$\Omega$]")
     ax.set_ylabel(r"-Im(Z) [m$\Omega$]")
-    ax.yaxis.set_label_coords(-0.1, 0.5)
+    ax.yaxis.set_label_coords(-0.08, 0.5)
     colourmap = colormaps["viridis"].resampled(N_SOC)
 
     # Define shared parameters
@@ -175,12 +189,15 @@ for cell in get_cells():
         # Remove some low-frequency points that may contain diffusion phenomena and
         # some high frequencies that may be affected by inductance
         idx_fmin -= 3
-        idx_to_the_left = np.where(Z.imag[:peak_idx] > Z.imag[idx_fmin])[0]
-        idx_fmax = idx_to_the_left[-3] if len(idx_to_the_left) > 2 else 0
+        idx_left = np.argwhere(Z.imag < 5e-4)[0][0]
+        idx_fmax = np.maximum(
+            np.argmax(-np.diff(Z[:peak_idx].imag) / np.diff(Z[:peak_idx].real)),
+            idx_left,
+        )
 
         # Add to plot, include a few points outside of the fitting region
         label = rf"{(100 * SOC_vec[i]):.0f} \%"
-        Z_plot = Z[idx_fmax : idx_fmin + 5]
+        Z_plot = Z[idx_left : idx_fmin + 5]
         ax.scatter(
             Z_plot.real * 1e3,
             -Z_plot.imag * 1e3,
@@ -270,6 +287,7 @@ for cell in get_cells():
         rmse_mOhm[i] = problem.cost.evaluate(solution, inputs).values.item()
 
     ax.legend(fontsize="small", loc="center left", bbox_to_anchor=(1, 0.5))
+    ax.axhline(color="k", linewidth=0.5)
     ax.grid(True)
     ax.axis("equal")
 
@@ -286,7 +304,10 @@ for cell in get_cells():
     with open(cell_path / f"params_{direction}.pickle", "wb") as file:
         pickle.dump(param, file)
 
-    fig.savefig(cell_path / f"{cell_label}_EIS_resistances.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_EIS_resistances.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

@@ -26,6 +26,7 @@ For each full-cell, fit the Butler-Volmer relation to the charge transfer resist
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -38,6 +39,17 @@ else:
 
 
 class ChargeTransferResistance(pybop.BaseSimulator):
+    """
+    Simulates the charge transfer resistance as a function of stoichiometry
+    based on a multiphase Butler-Volmer reaction rate.
+
+    The charge transfer resistance is calculated as:
+    Rct = Rct_typ / (2**omega * j0)
+
+    with the dimensionless exchange rate given by:
+    j0 = [sto ^ (alpha * omega)] * [(sto_e * (1 - sto) ^ omega) ^ (1 - alpha)]
+    """
+
     def __init__(self, parameter_values, dataset, electrode: str):
         self._parameter_values = parameter_values.copy()
         super().__init__(parameters=self._parameter_values)
@@ -46,7 +58,7 @@ class ChargeTransferResistance(pybop.BaseSimulator):
 
     def get_model_parameters(self, inputs):
         param = self._parameter_values.copy()
-        param.update(inputs)
+        param.update(inputs or {})
         Domain = self.electrode.capitalize()
         alpha = param[f"{Domain} electrode charge transfer coefficient"]
         omega = param[f"{Domain} electrode charge transfer ideality factor"]
@@ -66,7 +78,7 @@ class ChargeTransferResistance(pybop.BaseSimulator):
                 * sto_e ** (1 - alpha)
             )
             Rct = np.divide(
-                Rct_typ, 2 * j0, out=np.full_like(j0, np.inf), where=j0 != 0
+                Rct_typ, 2**omega * j0, out=np.full_like(j0, np.inf), where=j0 != 0
             )
 
             sol = pybop.Solution(inputs)
@@ -146,7 +158,7 @@ for cell in get_cells():
 
     # Round and display results
     alpha, omega, sto_e, Rct_typ = simulator.get_model_parameters(inputs)
-    print("Typical charge transfer resistance [mOhm]:", Rct_typ)
+    print("Typical charge transfer resistance [mOhm]:", Rct_typ * 1e3)
     print("Charge transfer coefficient:", alpha)
     print("Charge transfer ideality factor:", omega)
     print(r"RMSE [m$\Omega$]:", result.best_cost, end="\n\n")
@@ -155,6 +167,7 @@ for cell in get_cells():
     fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
     ax.set_xlabel(f"{dominant_electrode} electrode stoichiometry")
     ax.set_ylabel(r"Charge transfer resistance [m$\Omega$]")
+    ax.yaxis.set_label_coords(-0.07, 0.5)
     ax.scatter(sto_values, Rct_values * 1e3, label="ECM fits")
     Rct_fit = simulator.solve(inputs)["Charge transfer resistance [Ohm]"].data
     sto_range = np.linspace(0.03, 0.97, 95)
@@ -180,7 +193,7 @@ for cell in get_cells():
         * param["Ambient temperature [K]"]
         / pybamm.constants.F.value
     )
-    tau_ct = (3 * Q_th * Rct_typ) / (2 * RT_F)
+    tau_ct = (3 * Q_th * Rct_typ) / (2**omega * RT_F)
 
     # Update and save parameters
     other_electrode = "Positive" if dominant_electrode == "Negative" else "Negative"
@@ -228,7 +241,10 @@ for cell in get_cells():
     with open(cell_path / f"params_{direction}.pickle", "wb") as file:
         pickle.dump(param, file)
 
-    fig.savefig(cell_path / f"{cell_label}_charge_transfer.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_charge_transfer.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
     """ Without discharge EIS data, mirror the shift in the charge branch. """
     other_direction = "discharge" if direction == "charge" else "charge"
