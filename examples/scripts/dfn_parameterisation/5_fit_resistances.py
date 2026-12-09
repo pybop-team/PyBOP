@@ -35,6 +35,7 @@ For each full-cell, estimate the charge transfer and series resistance by fittin
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -143,7 +144,10 @@ for cell in get_cells():
     ocv_function = get_ocv_function(shift_param, OCP_type)
     ax_v.plot(soc, ocv_function(soc), label="OCV")
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_EIS_points.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_EIS_points.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
     # Set up Nyquist plot
     fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
@@ -300,7 +304,10 @@ for cell in get_cells():
     with open(cell_path / f"params_{direction}.pickle", "wb") as file:
         pickle.dump(param, file)
 
-    fig.savefig(cell_path / f"{cell_label}_EIS_resistances.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_EIS_resistances.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

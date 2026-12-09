@@ -33,6 +33,7 @@ For each full-cell, simulate the experiment and compare to the data.
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -162,7 +163,9 @@ for cell in get_cells():
                 pickle.dump(param, file)
 
             fig.savefig(
-                cell_path / f"{cell_label}_validation_{model.name}_{direction}.png"
+                cell_path
+                / f"{cell_label}_validation_{model.name}_{direction}.{args.fig_format}",
+                pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
             )
 
 if args.show_plots:

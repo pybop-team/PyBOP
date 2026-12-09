@@ -36,6 +36,7 @@ For each full-cell, load the half-cell pOCPs and add as interpolants to the para
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -208,9 +209,15 @@ for cell in get_cells():
         ax[i].set_title(electrode, y=1.01, va="top", fontsize="small")
         ax[i].legend()
 
-    fig.savefig(cell_path / f"{cell_label}_electrode_pOCPs.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_electrode_pOCPs.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_pOCP_validation.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_pOCP_validation.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

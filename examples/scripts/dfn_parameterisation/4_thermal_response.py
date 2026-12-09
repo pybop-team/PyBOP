@@ -37,6 +37,7 @@ For each full-cell, estimate the thermal parameters by fitting the temperature e
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -126,7 +127,10 @@ for cell in get_cells():
     ocv_function = get_ocv_function(shift_param, OCP_type)
     ax_v.plot(soc, ocv_function(soc), label="OCV")
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_thermal_points.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_thermal_points.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
     # Define the OCP functions
     for electrode in ["Positive electrode", "Negative electrode"]:
@@ -332,7 +336,10 @@ for cell in get_cells():
         ax.set_ylabel("Temperature [degC]")
         ax.legend()
         plt.grid(True)
-        fig.savefig(cell_path / f"{cell_label}_thermal_response_{i:02d}.png")
+        fig.savefig(
+            cell_path / f"{cell_label}_thermal_response_{i:02d}.{args.fig_format}",
+            pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+        )
 
         init_soc[i] = problem.simulator.parameter_values["Initial SoC"]
         init_temperature[i] = problem.simulator.parameter_values[
@@ -375,7 +382,10 @@ for cell in get_cells():
     ax.set_xlabel("State of charge")
     ax.set_ylabel("OCV entropic change [mV.K-1]")
 
-    fig.savefig(cell_path / f"{cell_label}_entropic_coefficient.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_entropic_coefficient.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

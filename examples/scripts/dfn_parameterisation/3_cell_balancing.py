@@ -37,6 +37,7 @@ For each full-cell, perform electrode balancing to obtain the stoichiometry limi
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -406,9 +407,15 @@ for cell in get_cells():
 
     ax.legend(fontsize="small", bbox_to_anchor=(0.4, 0.4), loc="center left")
     plt.tight_layout()
-    fig.savefig(cell_path / f"{cell_label}_pOCV_balance.png")
+    fig.savefig(
+        cell_path / f"{cell_label}_pOCV_balance.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
     ax_v.legend()
-    fig_v.savefig(cell_path / f"{cell_label}_pOCV_validation.png")
+    fig_v.savefig(
+        cell_path / f"{cell_label}_pOCV_validation.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()

@@ -46,6 +46,7 @@ For each full-cell, estimate the electrolyte parameters by fitting the highest
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -472,8 +473,14 @@ for cell in get_cells():
     with open(cell_path / f"params_{eis_direction}.pickle", "wb") as file:
         pickle.dump(param, file)
 
-    rate_fig.savefig(cell_path / f"{cell_label}_{model.name}_rates.png")
-    fig.savefig(cell_path / f"{cell_label}_EIS_electrolyte.png")
+    rate_fig.savefig(
+        cell_path / f"{cell_label}_{model.name}_rates.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
+    fig.savefig(
+        cell_path / f"{cell_label}_EIS_electrolyte.{args.fig_format}",
+        pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+    )
 
 if args.show_plots:
     plt.show()
