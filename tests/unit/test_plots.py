@@ -337,11 +337,14 @@ class TestPlots:
                 "positive particle": pybamm.SymbolicUniform1DSubMesh,
             }
         )
+        spatial_methods = model.default_spatial_methods
+        spatial_methods.update({"positive particle": pybamm.FiniteVolume()})
         simulator = pybop.pybamm.Simulator(
             model,
             parameter_values=parameter_values,
             protocol=dataset,
             submesh_types=submesh_types,
+            spatial_methods=spatial_methods,
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)

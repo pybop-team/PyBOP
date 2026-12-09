@@ -53,7 +53,9 @@ class TestModelAndExperimentChanges:
 
         parameter_values.update(parameters)
         submesh_types = model.default_submesh_types
+        spatial_methods = model.default_spatial_methods
         submesh_types.update({"negative particle": pybamm.SymbolicUniform1DSubMesh})
+        spatial_methods.update({"negative particle": pybamm.FiniteVolume()})
 
         t_eval = np.arange(0, 3600, 2)  # Default 1C discharge to cut-off voltage
         simulator_1 = pybop.pybamm.Simulator(
@@ -62,6 +64,7 @@ class TestModelAndExperimentChanges:
             initial_state=initial_state,
             protocol=t_eval,
             submesh_types=submesh_types,
+            spatial_methods=spatial_methods,
         )
         solution_1 = simulator_1.solve(inputs)
         cost_1 = self.final_cost(simulator_1, solution_1)
@@ -73,6 +76,7 @@ class TestModelAndExperimentChanges:
             initial_state=initial_state,
             protocol=experiment,
             submesh_types=submesh_types,
+            spatial_methods=spatial_methods,
         )
         solution_2 = simulator_2.solve(inputs)
         cost_2 = self.final_cost(simulator_2, solution_2)
@@ -99,13 +103,16 @@ class TestModelAndExperimentChanges:
         model = pybamm.lithium_ion.SPM()
         parameter_values.update(parameters)
         submesh_types = model.default_submesh_types
+        spatial_methods = model.default_spatial_methods
         submesh_types.update({"negative particle": pybamm.SymbolicUniform1DSubMesh})
+        spatial_methods.update({"negative particle": pybamm.FiniteVolume()})
         simulator_1 = pybop.pybamm.Simulator(
             model,
             parameter_values=parameter_values,
             protocol=experiment,
             initial_state=initial_state,
             submesh_types=submesh_types,
+            spatial_methods=spatial_methods,
         )
         solution_1 = simulator_1.solve(inputs)
         cost_1 = self.final_cost(simulator_1, solution_1)
@@ -117,6 +124,7 @@ class TestModelAndExperimentChanges:
             protocol=experiment,
             initial_state=initial_state,
             submesh_types=submesh_types,
+            spatial_methods=spatial_methods,
         )
         solution_2 = simulator_2.solve(inputs)
         cost_2 = self.final_cost(simulator_2, solution_2)
