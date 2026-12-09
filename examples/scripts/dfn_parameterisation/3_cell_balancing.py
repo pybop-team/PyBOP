@@ -333,14 +333,14 @@ for cell in get_cells():
         ax.plot(
             (negative_ocp_function.x - x_0) / (x_100 - x_0),
             negative_ocp_function.y,
-            label="Negative electrode pOCP, " + direction,
+            label="Neg. electrode pOCP, " + direction,
             ls="-.",
             color=colour,
         )
         ax.plot(
             (positive_ocp_function.x - y_0) / (y_100 - y_0),
             positive_ocp_function.y,
-            label="Positive electrode pOCP, " + direction,
+            label="Pos. electrode pOCP, " + direction,
             ls="--",
             color=colour,
         )
@@ -406,7 +406,6 @@ for cell in get_cells():
             pickle.dump(param, file)
 
     ax.legend(fontsize="small", bbox_to_anchor=(0.4, 0.4), loc="center left")
-    plt.tight_layout()
     fig.savefig(
         cell_path / f"{cell_label}_pOCV_balance.{args.fig_format}",
         pil_kwargs={"compression": "tiff_lzw"},  # for tif format only

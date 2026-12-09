@@ -105,7 +105,7 @@ def create_eis_problems(cell_path, direction, fitting_parameters):
     _, SOC_vec, _ = shift_ocv_to(voltage_points, param, naive_soc, OCP_type)
 
     # Set up Nyquist plot
-    fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+    fig, ax = plt.subplots(1, 1, figsize=(4.05, 3), dpi=300)
     ax.set_title(f"{cell_type}, Nyquist plot")
     ax.set_xlabel(r"Re(Z) [m$\Omega$]")
     ax.set_ylabel(r"-Im(Z) [m$\Omega$]")

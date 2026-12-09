@@ -150,7 +150,7 @@ for cell in get_cells():
     )
 
     # Set up Nyquist plot
-    fig, ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
+    fig, ax = plt.subplots(1, 1, figsize=(4.05, 3), dpi=300)
     ax.set_title(f"{cell_type}, Nyquist plot")
     ax.set_xlabel(r"Re(Z) [m$\Omega$]")
     ax.set_ylabel(r"-Im(Z) [m$\Omega$]")
