@@ -330,21 +330,28 @@ class TestPlots:
                 ),
             }
         )
-        # Update submesh types corresponding to geometric parameters
-        submesh_types.update(
-            {
-                "positive electrode": pybamm.SymbolicUniform1DSubMesh,
-                "positive particle": pybamm.SymbolicUniform1DSubMesh,
-            }
+
+        # Use symbolic meshes with geometric parameters
+        spatial_options = {
+            "submesh_types": model.default_submesh_types,
+            "spatial_methods": model.default_spatial_methods,
+            "var_pts": model.default_var_pts,
+        }
+        spatial_options["spatial_methods"]["positive electrode"] = (
+            pybamm.SymbolicUniform1DSubMesh
         )
-        spatial_methods = model.default_spatial_methods
-        spatial_methods.update({"positive particle": pybamm.FiniteVolume()})
+        for key, value in {
+            "submesh_types": pybamm.SymbolicUniform1DSubMesh,
+            "spatial_methods": pybamm.FiniteVolume(),
+            "var_pts": 20,
+        }.items():
+            spatial_options[key]["positive particle"] = value
+
         simulator = pybop.pybamm.Simulator(
             model,
             parameter_values=parameter_values,
             protocol=dataset,
-            submesh_types=submesh_types,
-            spatial_methods=spatial_methods,
+            **spatial_options,
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)
