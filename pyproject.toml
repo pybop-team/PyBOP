@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pybop"
-version = "26.10"
+version = "26.12"
 authors = [
   {name = "The PyBOP Team"},
 ]
@@ -50,7 +50,7 @@ pyprobe = [
     "PyProBE-Data>=2.6.1; python_version < '3.13'"
 ]
 fokl = ["FoKL>=3.5.9"]
-all = ["pybop[plotly,scienceplots,salib,scifem,pyprobe,ep-bolfi,fokl]", "pybamm[bpx]", "polars"]
+all = ["pybop[plotly,scienceplots,salib,scifem,pyprobe,ep-bolfi,fokl]", "pybamm[bpx]"]
 
 [tool.uv]
 override-dependencies = [
