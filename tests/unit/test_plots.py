@@ -298,17 +298,12 @@ class TestPlots:
         parameter_values.update(
             {
                 "Negative electrode active material volume fraction": pybop.Parameter(
-                    distribution=pybop.Gaussian(0.68, 0.05, truncated_at=[0.5, 0.8]),
+                    pybop.Gaussian(0.68, 0.05, truncated_at=[0.5, 0.8])
                 )
             }
         )
-        submesh_types = model.default_submesh_types
-        submesh_types.update({"negative electrode": pybamm.SymbolicUniform1DSubMesh})
         simulator = pybop.pybamm.Simulator(
-            model,
-            parameter_values=parameter_values,
-            protocol=dataset,
-            submesh_types=submesh_types,
+            model, parameter_values=parameter_values, protocol=dataset
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)
@@ -324,34 +319,12 @@ class TestPlots:
                     pybop.Gaussian(0.58, 0.05, truncated_at=[0.4, 0.7])
                 ),
                 "Positive particle radius [m]": pybop.Parameter(
-                    distribution=pybop.Gaussian(
-                        4.8e-06, 0.05e-06, truncated_at=[4e-06, 6e-06]
-                    )
+                    pybop.Gaussian(4.8e-06, 0.05e-06, truncated_at=[4e-06, 6e-06])
                 ),
             }
         )
-
-        # Use symbolic meshes with geometric parameters
-        spatial_options = {
-            "submesh_types": model.default_submesh_types,
-            "spatial_methods": model.default_spatial_methods,
-        }
-        spatial_options["submesh_types"]["positive electrode"] = (
-            pybamm.SymbolicUniform1DSubMesh
-        )
-        for option, value in {
-            "submesh_types": pybamm.SymbolicUniform1DSubMesh,
-            "spatial_methods": pybamm.FiniteVolume(),
-        }.items():
-            for key in spatial_options[option].keys():
-                if key.startswith("Positive") and key.endswith("particle"):
-                    spatial_options[option][key] = value
-
         simulator = pybop.pybamm.Simulator(
-            model,
-            parameter_values=parameter_values,
-            protocol=dataset,
-            **spatial_options,
+            model, parameter_values=parameter_values, protocol=dataset
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)
