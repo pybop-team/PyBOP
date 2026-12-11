@@ -41,23 +41,43 @@ class TestModelAndExperimentChanges:
     def parameters_and_inputs(self, request):
         return request.param
 
-    @pytest.mark.integration
-    def test_changing_experiment(self, parameters_and_inputs):
+    @pytest.fixture
+    def model(self):
+        return pybamm.lithium_ion.SPM()
+
+    @pytest.fixture
+    def spatial_options(self, model):
+        # Use symbolic meshes with geometric parameters
+        spatial_options = {
+            "submesh_types": model.default_submesh_types,
+            "spatial_methods": model.default_spatial_methods,
+        }
+        for option, value in {
+            "submesh_types": pybamm.SymbolicUniform1DSubMesh,
+            "spatial_methods": pybamm.FiniteVolume(),
+        }.items():
+            for key in spatial_options[option].keys():
+                if key.startswith("negative") and key.endswith("particle"):
+                    spatial_options[option][key] = value
+        return spatial_options
+
+    def test_changing_experiment(self, parameters_and_inputs, model, spatial_options):
         parameters, inputs = parameters_and_inputs
         # Change the experiment and check that the results are different.
 
         parameter_values = pybamm.ParameterValues("Chen2020")
         parameter_values.update(inputs)
         initial_state = {"Initial SoC": 0.5}
-        model = pybamm.lithium_ion.SPM()
 
         parameter_values.update(parameters)
+
         t_eval = np.arange(0, 3600, 2)  # Default 1C discharge to cut-off voltage
         simulator_1 = pybop.pybamm.Simulator(
             model,
             parameter_values=parameter_values,
             initial_state=initial_state,
             protocol=t_eval,
+            **spatial_options,
         )
         solution_1 = simulator_1.solve(inputs)
         cost_1 = self.final_cost(simulator_1, solution_1)
@@ -68,6 +88,7 @@ class TestModelAndExperimentChanges:
             parameter_values=parameter_values,
             initial_state=initial_state,
             protocol=experiment,
+            **spatial_options,
         )
         solution_2 = simulator_2.solve(inputs)
         cost_2 = self.final_cost(simulator_2, solution_2)
@@ -82,7 +103,7 @@ class TestModelAndExperimentChanges:
         np.testing.assert_allclose(cost_1, 0, atol=1e-5)
         np.testing.assert_allclose(cost_2, 0, atol=1e-5)
 
-    def test_changing_model(self, parameters_and_inputs):
+    def test_changing_model(self, parameters_and_inputs, model, spatial_options):
         # Change the model and check that the results are different.
 
         parameter_values = pybamm.ParameterValues("Chen2020")
@@ -91,13 +112,13 @@ class TestModelAndExperimentChanges:
         initial_state = {"Initial SoC": 0.5}
         experiment = pybamm.Experiment(["Charge at 1C until 4.1 V (30 seconds period)"])
 
-        model = pybamm.lithium_ion.SPM()
         parameter_values.update(parameters)
         simulator_1 = pybop.pybamm.Simulator(
             model,
             parameter_values=parameter_values,
             protocol=experiment,
             initial_state=initial_state,
+            **spatial_options,
         )
         solution_1 = simulator_1.solve(inputs)
         cost_1 = self.final_cost(simulator_1, solution_1)
@@ -108,6 +129,7 @@ class TestModelAndExperimentChanges:
             parameter_values=parameter_values,
             protocol=experiment,
             initial_state=initial_state,
+            **spatial_options,
         )
         solution_2 = simulator_2.solve(inputs)
         cost_2 = self.final_cost(simulator_2, solution_2)
@@ -150,8 +172,13 @@ class TestModelAndExperimentChanges:
                 )
             }
         )
+        submesh_types = model_1.default_submesh_types
+        submesh_types.update({"negative electrode": pybamm.SymbolicUniform1DSubMesh})
         simulator_1 = pybop.pybamm.Simulator(
-            model_1, parameter_values=parameter_values, protocol=dataset_1
+            model_1,
+            parameter_values=parameter_values,
+            protocol=dataset_1,
+            submesh_types=submesh_types,
         )
 
         parameter_values.update(
@@ -170,8 +197,19 @@ class TestModelAndExperimentChanges:
                 )
             }
         )
+        submesh_types = model_2.default_submesh_types
+        submesh_types.update(
+            {
+                "negative electrode": pybamm.SymbolicUniform1DSubMesh,
+                "separator": pybamm.SymbolicUniform1DSubMesh,
+                "positive electrode": pybamm.SymbolicUniform1DSubMesh,
+            }
+        )
         simulator_2 = pybop.pybamm.Simulator(
-            model_2, parameter_values=parameter_values, protocol=dataset_2
+            model_2,
+            parameter_values=parameter_values,
+            protocol=dataset_2,
+            submesh_types=submesh_types,
         )
 
         # Define a problem for each dataset and combine them into one

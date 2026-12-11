@@ -8,7 +8,32 @@
 
 ## Breaking Changes
 
-# [v26.10](https://github.com/pybop-team/PyBOP/tree/v26.3) - 2026-11-03
+# [v26.12](https://github.com/pybop-team/PyBOP/tree/v26.12) - 2026-12-11
+
+## Features
+
+- [#1046](https://github.com/pybop-team/PyBOP/pull/1046) - Adds example script for electrolyte parameterisation.
+- [#978](https://github.com/pybop-team/PyBOP/pull/978) - Adds FoKL-GPy functionality for functional parameter estimation.
+- [#1040](https://github.com/pybop-team/PyBOP/pull/1040) - Adds example scripts for validation and parameter statistics.
+- [#1038](https://github.com/pybop-team/PyBOP/pull/1038) - Stores the `reason` for a `FailedSolution` and updates the `pybamm.RecommendedSolver` to return the error on failure.
+- [#975](https://github.com/pybop-team/PyBOP/pull/975) - Adds coupled GITT-EIS parameterisation: `pybop.pybamm.EISSimulator` accepts a `protocol` and computes an impedance spectrum about the state reached at each acquisition time. Adds the example script `gitt_eis.py`, updates `pybop.plot.nyquist` for subplots, and adds `equal_aspect` to the plotting backends.
+- [#1007](https://github.com/pybop-team/PyBOP/pull/1007) - Adds example script for discharge rate parameterisation.
+
+## Optimisations
+
+- [#1010](https://github.com/pybop-team/PyBOP/pull/1010) - Restores the IDA default options to the `pybamm.RecommendedSolver`.
+
+## Bug Fixes
+
+- [#1003](https://github.com/pybop-team/PyBOP/pull/1003) - Fix synthetic data generation to cope with empty steps.
+
+## Breaking Changes
+
+- [#1027](https://github.com/pybop-team/PyBOP/pull/1027) - Changes the `Dataset` backend to a `polars.LazyFrame`.
+- [#1016](https://github.com/pybop-team/PyBOP/pull/1016) - Raises the lowest supported dependencies, including `numpy>=2`.
+- [#993](https://github.com/pybop-team/PyBOP/pull/993) - Drop support for Python 3.10.
+
+# [v26.10](https://github.com/pybop-team/PyBOP/tree/v26.10) - 2026-11-03
 
 ## Features
 

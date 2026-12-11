@@ -22,6 +22,7 @@ For each procedure, plot the data and show the various steps and cycles.
 parser = argparse.ArgumentParser()
 parser.add_argument("--draft", action="store_true", help="Draft mode")
 parser.add_argument("--show-plots", action="store_true", help="Show plots")
+parser.add_argument("--fig-format", type=str, default="png", help="Figure format")
 args = parser.parse_args()
 
 plt.style.use("science")
@@ -89,7 +90,10 @@ for cell in get_cells(match=""):
 
             fig.suptitle(title, fontsize=14, wrap=True)
             fig.tight_layout()
-            fig.savefig(cell_path / f"{cell_label}_{experiment_name}.png")
+            fig.savefig(
+                cell_path / f"{cell_label}_{experiment_name}.{args.fig_format}",
+                pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+            )
 
             if "EIS" in experiment_name:
                 fig, ax = plt.subplots(figsize=(6, 6), dpi=300)
@@ -117,7 +121,11 @@ for cell in get_cells(match=""):
                 title += "\n" + str(step_descriptions)
                 fig.suptitle(title, fontsize=14, wrap=True)
                 fig.tight_layout()
-                fig.savefig(cell_path / f"{cell_label}_{experiment_name}_Nyquist.png")
+                fig.savefig(
+                    cell_path
+                    / f"{cell_label}_{experiment_name}_Nyquist.{args.fig_format}",
+                    pil_kwargs={"compression": "tiff_lzw"},  # for tif format only
+                )
 
         if args.show_plots:
             plt.show()

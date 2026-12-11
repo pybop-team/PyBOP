@@ -30,6 +30,22 @@ class TestProblem:
         }
 
     @pytest.fixture
+    def spatial_options(self, model):
+        # Use symbolic meshes with geometric parameters
+        spatial_options = {
+            "submesh_types": model.default_submesh_types,
+            "spatial_methods": model.default_spatial_methods,
+        }
+        for option, value in {
+            "submesh_types": pybamm.SymbolicUniform1DSubMesh,
+            "spatial_methods": pybamm.FiniteVolume(),
+        }.items():
+            for key in spatial_options[option].keys():
+                if key.endswith("particle"):
+                    spatial_options[option][key] = value
+        return spatial_options
+
+    @pytest.fixture
     def experiment(self):
         return pybamm.Experiment(
             [
@@ -61,7 +77,7 @@ class TestProblem:
         pybop.Problem()
 
     @pytest.fixture
-    def simulator(self, parameters, dataset, model):
+    def simulator(self, parameters, dataset, model, spatial_options):
         parameter_values = model.default_parameter_values
         parameter_values.update(parameters)
         return pybop.pybamm.Simulator(
@@ -69,6 +85,7 @@ class TestProblem:
             parameter_values=parameter_values,
             protocol=dataset,
             initial_state={"Initial open-circuit voltage [V]": 4.0},
+            **spatial_options,
         )
 
     def test_multiprocessing(self, simulator, dataset):
@@ -98,7 +115,7 @@ class TestProblem:
         assert_array_equal(target_data, dataset["Voltage [V]"])
 
         # Test set target
-        dataset["Voltage [V]"] += np.random.normal(0, 0.05, len(dataset))
+        dataset["Voltage [V]"] = pybop.add_noise(dataset["Voltage [V]"], 0.05)
         cost.set_target("Voltage [V]", dataset)
         problem = pybop.Problem(simulator, cost)
 
@@ -116,13 +133,13 @@ class TestProblem:
         out = problem.simulate(inputs)
         assert not np.isfinite(out["Voltage [V]"].data)
 
-    def test_fitting_problem_eis(self, parameters):
+    def test_fitting_problem_eis(self, parameters, spatial_options):
         model = pybamm.lithium_ion.SPM()
         dataset = pybop.Dataset(
             {
                 "Frequency [Hz]": np.logspace(-4, 5, 30),
                 "Current [A]": np.ones(30) * 0.0,
-                "Impedance": np.ones(30) * 0.0,
+                "Impedance [Ohm]": np.ones(30) * 0.0,
             },
             domain="Frequency [Hz]",
         )
@@ -135,8 +152,9 @@ class TestProblem:
             parameter_values=parameter_values,
             initial_state={"Initial open-circuit voltage [V]": 4.0},
             f_eval=dataset["Frequency [Hz]"],
+            **spatial_options,
         )
-        cost = pybop.MeanAbsoluteError(dataset, target=["Impedance"])
+        cost = pybop.MeanAbsoluteError(dataset, target=["Impedance [Ohm]"])
         problem = pybop.Problem(simulator, cost)
         assert problem.domain == "Frequency [Hz]"
 
@@ -144,13 +162,16 @@ class TestProblem:
         problem.verbose = True
         inputs = problem.parameters.to_dict([0.0, 0.0])
         out = problem.simulate(inputs)
-        assert not np.isfinite(out["Impedance"].data)
+        assert not np.isfinite(out["Impedance [Ohm]"].data)
 
-    def test_multi_fitting_problem(self, model, parameters, dataset):
+    def test_multi_fitting_problem(self, model, parameters, dataset, spatial_options):
         parameter_values = model.default_parameter_values
         parameter_values.update(parameters)
         simulator = pybop.pybamm.Simulator(
-            model, parameter_values=parameter_values, protocol=dataset
+            model,
+            parameter_values=parameter_values,
+            protocol=dataset,
+            **spatial_options,
         )
         cost = pybop.MeanAbsoluteError(dataset)
         problem_1 = pybop.Problem(simulator, cost)
@@ -164,7 +185,10 @@ class TestProblem:
         )
         dataset_2 = pybop.import_pybamm_solution(solution)
         simulator = pybop.pybamm.Simulator(
-            model, parameter_values=parameter_values, protocol=dataset_2
+            model,
+            parameter_values=parameter_values,
+            protocol=dataset_2,
+            **spatial_options,
         )
         cost_2 = pybop.MeanAbsoluteError(dataset_2)
         problem_2 = pybop.Problem(simulator, cost_2)
@@ -177,7 +201,7 @@ class TestProblem:
         out2 = problem_2([1e-5, 1e-5])
         np.testing.assert_allclose(out, 0.1 * out1 + out2)
 
-    def test_design_problem(self, parameters, experiment, model):
+    def test_design_problem(self, parameters, experiment, model, spatial_options):
         parameter_values = model.default_parameter_values
         pybop.pybamm.set_formation_concentrations(parameter_values)
         parameter_values.update(parameters)
@@ -188,6 +212,7 @@ class TestProblem:
             parameter_values=parameter_values,
             protocol=experiment,
             initial_state={"Initial SoC": 0.7},
+            **spatial_options,
         )
         problem = pybop.Problem(simulator)
 
@@ -197,7 +222,9 @@ class TestProblem:
         inputs = problem.parameters.to_dict([3e-5, 3e-5])
         problem.simulate(inputs)
 
-    def test_problem_construct_with_model_predict(self, parameters, model, dataset):
+    def test_problem_construct_with_model_predict(
+        self, parameters, model, dataset, spatial_options
+    ):
         parameter_values = model.default_parameter_values
         parameter_values.update(parameters)
 
@@ -206,6 +233,7 @@ class TestProblem:
             model,
             parameter_values=parameter_values,
             protocol=np.linspace(0, 10, 100),
+            **spatial_options,
         )
         inputs = simulator.parameters.to_dict([1e-5, 1e-5])
         out = simulator.solve(inputs)
