@@ -298,17 +298,12 @@ class TestPlots:
         parameter_values.update(
             {
                 "Negative electrode active material volume fraction": pybop.Parameter(
-                    distribution=pybop.Gaussian(0.68, 0.05, truncated_at=[0.5, 0.8]),
+                    pybop.Gaussian(0.68, 0.05, truncated_at=[0.5, 0.8])
                 )
             }
         )
-        submesh_types = model.default_submesh_types
-        submesh_types.update({"negative electrode": pybamm.SymbolicUniform1DSubMesh})
         simulator = pybop.pybamm.Simulator(
-            model,
-            parameter_values=parameter_values,
-            protocol=dataset,
-            submesh_types=submesh_types,
+            model, parameter_values=parameter_values, protocol=dataset
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)
@@ -324,27 +319,12 @@ class TestPlots:
                     pybop.Gaussian(0.58, 0.05, truncated_at=[0.4, 0.7])
                 ),
                 "Positive particle radius [m]": pybop.Parameter(
-                    distribution=pybop.Gaussian(
-                        4.8e-06, 0.05e-06, truncated_at=[4e-06, 6e-06]
-                    )
+                    pybop.Gaussian(4.8e-06, 0.05e-06, truncated_at=[4e-06, 6e-06])
                 ),
             }
         )
-        # Update submesh types corresponding to geometric parameters
-        submesh_types.update(
-            {
-                "positive electrode": pybamm.SymbolicUniform1DSubMesh,
-                "positive particle": pybamm.SymbolicUniform1DSubMesh,
-            }
-        )
-        spatial_methods = model.default_spatial_methods
-        spatial_methods.update({"positive particle": pybamm.FiniteVolume()})
         simulator = pybop.pybamm.Simulator(
-            model,
-            parameter_values=parameter_values,
-            protocol=dataset,
-            submesh_types=submesh_types,
-            spatial_methods=spatial_methods,
+            model, parameter_values=parameter_values, protocol=dataset
         )
         cost = pybop.SumSquaredError(dataset)
         fitting_problem = pybop.Problem(simulator, cost)
