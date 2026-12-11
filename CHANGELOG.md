@@ -2,6 +2,8 @@
 
 ## Features
 
+- [#977](https://github.com/pybop-team/PyBOP/pull/977) - Updates the `lithium_ion` models to use flux boundary conditions and adds the `GroupedDFN` model.
+
 ## Optimisations
 
 ## Bug Fixes

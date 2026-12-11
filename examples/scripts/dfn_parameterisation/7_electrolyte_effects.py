@@ -60,7 +60,7 @@ else:
 
 # Set up model
 model_options = {"surface form": "negative differential"}
-model = pybop.lithium_ion.GroupedSPMe(name="SPMe", options=model_options)
+model = pybop.lithium_ion.GroupedDFN(name="DFN", options=model_options)
 x_variable = "Discharge capacity [A.h]"  # "Time [s]"
 output_variables = ["Time [s]", "Voltage [V]", "Discharge capacity [A.h]"]
 
@@ -300,6 +300,10 @@ for cell in get_cells():
             initial_value=model_param["Series resistance (ECM) [Ohm]"], bounds=[0, 0.1]
         ),
     }
+    if isinstance(model, pybop.lithium_ion.GroupedDFN):
+        fitting_parameters["Reference electrolyte conductance [S]"] = pybop.Parameter(
+            initial_value=200, bounds=[1e2, 1e3]
+        )
 
     # Prepare to plot the rate capability data
     rate_fig, rate_ax = plt.subplots(1, 1, figsize=(5, 3), dpi=300)
