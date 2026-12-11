@@ -2,6 +2,16 @@
 
 ## Features
 
+## Optimisations
+
+## Bug Fixes
+
+## Breaking Changes
+
+# [v26.12](https://github.com/pybop-team/PyBOP/tree/v26.12) - 2026-12-11
+
+## Features
+
 - [#1046](https://github.com/pybop-team/PyBOP/pull/1046) - Adds example script for electrolyte parameterisation.
 - [#978](https://github.com/pybop-team/PyBOP/pull/978) - Adds FoKL-GPy functionality for functional parameter estimation.
 - [#1040](https://github.com/pybop-team/PyBOP/pull/1040) - Adds example scripts for validation and parameter statistics.
@@ -23,7 +33,7 @@
 - [#1016](https://github.com/pybop-team/PyBOP/pull/1016) - Raises the lowest supported dependencies, including `numpy>=2`.
 - [#993](https://github.com/pybop-team/PyBOP/pull/993) - Drop support for Python 3.10.
 
-# [v26.10](https://github.com/pybop-team/PyBOP/tree/v26.3) - 2026-11-03
+# [v26.10](https://github.com/pybop-team/PyBOP/tree/v26.10) - 2026-11-03
 
 ## Features
 
