@@ -51,14 +51,14 @@ class TestModelAndExperimentChanges:
         spatial_options = {
             "submesh_types": model.default_submesh_types,
             "spatial_methods": model.default_spatial_methods,
-            "var_pts": model.default_var_pts,
         }
-        for key, value in {
+        for option, value in {
             "submesh_types": pybamm.SymbolicUniform1DSubMesh,
             "spatial_methods": pybamm.FiniteVolume(),
-            "var_pts": 20,
         }.items():
-            spatial_options[key]["negative particle"] = value
+            for key in spatial_options[option].keys():
+                if key.startswith("negative") and key.endswith("particle"):
+                    spatial_options[option][key] = value
         return spatial_options
 
     def test_changing_experiment(self, parameters_and_inputs, model, spatial_options):
