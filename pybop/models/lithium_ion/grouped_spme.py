@@ -545,7 +545,7 @@ class GroupedSPMe(BaseGroupedModel):
             coord_sys="spherical polar",
         )
 
-        return {x_n: 20, x_s: 20, x_p: 20, r_n: 20, r_p: 20}
+        return {x_n: 20, x_s: 20, x_p: 20, r_n: 6, r_p: 6}
 
     @property
     def default_geometry(self):
@@ -566,8 +566,8 @@ class GroupedSPMe(BaseGroupedModel):
             "negative electrode": pybamm.Uniform1DSubMesh,
             "separator": pybamm.Uniform1DSubMesh,
             "positive electrode": pybamm.Uniform1DSubMesh,
-            "negative particle": pybamm.Uniform1DSubMesh,
-            "positive particle": pybamm.Uniform1DSubMesh,
+            "negative particle": pybamm.SymmetricPolynomialGalerkin1DSubMesh,
+            "positive particle": pybamm.SymmetricPolynomialGalerkin1DSubMesh,
         }
 
     @property
@@ -576,8 +576,8 @@ class GroupedSPMe(BaseGroupedModel):
             "negative electrode": pybamm.FiniteVolume(),
             "separator": pybamm.FiniteVolume(),
             "positive electrode": pybamm.FiniteVolume(),
-            "negative particle": pybamm.FiniteVolume(),
-            "positive particle": pybamm.FiniteVolume(),
+            "negative particle": pybamm.SymmetricPolynomialGalerkin(),
+            "positive particle": pybamm.SymmetricPolynomialGalerkin(),
         }
 
     @staticmethod

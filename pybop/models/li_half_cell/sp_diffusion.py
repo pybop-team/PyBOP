@@ -184,7 +184,7 @@ class SPDiffusion(BaseHalfCellModel):
         r_p = SpatialVariable(
             "r_p", domain=["positive particle"], coord_sys="spherical polar"
         )
-        return {r_p: 20}
+        return {r_p: 6}
 
     @property
     def default_geometry(self):
@@ -192,11 +192,11 @@ class SPDiffusion(BaseHalfCellModel):
 
     @property
     def default_submesh_types(self):
-        return {"positive particle": pybamm.Uniform1DSubMesh}
+        return {"positive particle": pybamm.SymmetricPolynomialGalerkin1DSubMesh}
 
     @property
     def default_spatial_methods(self):
-        return {"positive particle": pybamm.FiniteVolume()}
+        return {"positive particle": pybamm.SymmetricPolynomialGalerkin()}
 
     @staticmethod
     def create_grouped_parameters(parameter_values: ParameterValues) -> ParameterValues:
