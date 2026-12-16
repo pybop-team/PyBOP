@@ -184,7 +184,7 @@ class SPDiffusion(BaseHalfCellModel):
         r_p = SpatialVariable(
             "r_p", domain=["positive particle"], coord_sys="spherical polar"
         )
-        return {r_p: 5}
+        return {r_p: 6}
 
     @property
     def default_geometry(self):

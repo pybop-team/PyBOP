@@ -545,7 +545,7 @@ class GroupedSPMe(BaseGroupedModel):
             coord_sys="spherical polar",
         )
 
-        return {x_n: 20, x_s: 20, x_p: 20, r_n: 5, r_p: 5}
+        return {x_n: 20, x_s: 20, x_p: 20, r_n: 6, r_p: 6}
 
     @property
     def default_geometry(self):
