@@ -4,6 +4,8 @@
 
 ## Optimisations
 
+- [#1063](https://github.com/pybop-team/PyBOP/pull/1063) - Update default spatial method for spherical particles (requires PyBaMM 26.12 or higher).
+
 ## Bug Fixes
 
 ## Breaking Changes
