@@ -644,6 +644,17 @@ class TestOptimisation:
         result_load = pybop.Result.load_data(filename, file_format=to_format)
         self.compare_result_data(result_combined, result_load)
 
+        # Test backward compatibility when loading legacy data without parameter_bounds
+        if to_format == "json":
+            legacy_data = result.data_dict()
+            legacy_data.pop("parameter_bounds")
+            legacy_file = tmp_path / "legacy.json"
+            pybop.save_data_dict(legacy_data, str(legacy_file), to_format="json")
+            legacy_load = pybop.Result.load_data(str(legacy_file), file_format="json")
+            assert (
+                legacy_load.problem.parameters.names == result.problem.parameters.names
+            )
+
     def test_save_result(self, result, tmp_path):
         test_stub = tmp_path / "test"
 
