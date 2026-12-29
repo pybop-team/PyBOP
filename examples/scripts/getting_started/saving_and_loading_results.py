@@ -74,9 +74,9 @@ result_from_json = pybop.Result.load_data(
 # Plot the optimisation result from .pkl
 result_from_pkl.plot_convergence()
 result_from_pkl.plot_parameters()
-result_from_pkl.plot_surface(bounds=problem.parameters.get_bounds_array())
+result_from_pkl.plot_surface()
 
 # Plot the optimisation result from .json (it is the same)
 result_from_json.plot_convergence()
 result_from_json.plot_parameters()
-result_from_json.plot_surface(bounds=problem.parameters.get_bounds_array())
+result_from_json.plot_surface()

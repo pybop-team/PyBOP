@@ -6,6 +6,7 @@ import numpy as np
 from pybop import plot
 from pybop._logging import Logger
 from pybop._utils import load_data_dict, save_data_dict
+from pybop.parameters.parameter import Parameter, Parameters
 from pybop.problems.problem import Problem
 
 
@@ -348,6 +349,7 @@ class Result:
         return {
             "minimising": self._minimising,
             "parameter_names": self.problem.parameters.names,
+            "parameter_bounds": self.problem.parameters.get_bounds_array(),
             "method_name": self.method_name,
             "n_runs": self.n_runs,
             "best_run": self._best_run,
@@ -441,8 +443,17 @@ class Result:
         # Create a dummy problem
         problem = types.SimpleNamespace()
         problem.minimising = data["minimising"]
-        problem.parameters = types.SimpleNamespace()
-        problem.parameters.names = data["parameter_names"]
+        if "parameter_bounds" in data:
+            bounds = np.atleast_2d(data["parameter_bounds"])
+            problem.parameters = Parameters(
+                {
+                    str(name): Parameter(bounds=tuple(bound))
+                    for name, bound in zip(data["parameter_names"], bounds, strict=True)
+                }
+            )
+        else:
+            problem.parameters = types.SimpleNamespace()
+            problem.parameters.names = data["parameter_names"]
 
         # Create one logging result for each run
         n_runs = data["n_runs"]
