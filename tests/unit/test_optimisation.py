@@ -614,6 +614,10 @@ class TestOptimisation:
         assert result1._message == result2._message
         np.testing.assert_array_equal(result1._scipy_result, result2._scipy_result)
         np.testing.assert_array_equal(result1._time, result2._time)
+        np.testing.assert_allclose(
+            result1.problem.parameters.get_bounds_array(),
+            result2.problem.parameters.get_bounds_array(),
+        )
 
     @pytest.mark.parametrize("to_format", ["json", "matlab", "pickle"])
     def test_save_result_data(self, result, to_format, tmp_path):
@@ -630,6 +634,8 @@ class TestOptimisation:
 
         result_load = pybop.Result.load_data(filename, file_format=to_format)
         self.compare_result_data(result, result_load)
+        if len(result_load.problem.parameters) == 2:
+            result_load.plot_surface(show=False)
 
         # Test save combined result
         result_combined = pybop.Result.combine([result, result])
@@ -637,6 +643,17 @@ class TestOptimisation:
 
         result_load = pybop.Result.load_data(filename, file_format=to_format)
         self.compare_result_data(result_combined, result_load)
+
+        # Test backward compatibility when loading legacy data without parameter_bounds
+        if to_format == "json":
+            legacy_data = result.data_dict()
+            legacy_data.pop("parameter_bounds")
+            legacy_file = tmp_path / "legacy.json"
+            pybop.save_data_dict(legacy_data, str(legacy_file), to_format="json")
+            legacy_load = pybop.Result.load_data(str(legacy_file), file_format="json")
+            assert (
+                legacy_load.problem.parameters.names == result.problem.parameters.names
+            )
 
     def test_save_result(self, result, tmp_path):
         test_stub = tmp_path / "test"
