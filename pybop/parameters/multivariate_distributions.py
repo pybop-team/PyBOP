@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import scipy.integrate as integrate
 import scipy.stats as stats
@@ -172,9 +174,219 @@ class MultivariateNonparametric(BaseMultivariateDistribution):
         return MultivariateNonparametric(self.distribution.marginal(position).dataset)
 
 
-class MultivariateUniform(BaseMultivariateDistribution):
+class JointDistribution(BaseMultivariateDistribution):
+    """
+    Represents a joint multivariate distribution composed of independent
+    univariate distributions.
+
+    Parameters
+    ----------
+    distributions : BaseDistribution
+        One or more univariate distributions to combine into a joint
+        multivariate distribution.
+    """
+
+    def __init__(self, *distributions: BaseDistribution):
+        if all(distribution is None for distribution in distributions):
+            super().__init__(distribution=None, n_parameters=0)
+            self._distributions_list: list[BaseDistribution] = []
+            return
+
+        for distribution in distributions:
+            if not isinstance(distribution, BaseDistribution):
+                raise ValueError(
+                    "All distributions must be instances of BaseDistribution. "
+                    f"Received {distribution}"
+                )
+            if isinstance(distribution, BaseMultivariateDistribution):
+                raise ValueError(
+                    "All distributions must be univariate instances of BaseDistribution. "
+                    f"Received {distribution}"
+                )
+
+        super().__init__(distribution=None, n_parameters=len(distributions))
+        self._distributions_list: list[BaseDistribution] = list(distributions)
+
+    def _validate_input(self, x: float | np.ndarray) -> np.ndarray:
+        """Verify input array and check that its leading dimension matches n_parameters."""
+        x = np.atleast_1d(self.verify(x))
+        if len(x) != self._n_parameters:
+            raise ValueError(
+                f"Input x must have length {self._n_parameters}, got {len(x)}"
+            )
+        return x
+
+    def support(self) -> np.ndarray:
+        """Return the support as a numpy array of dimensions (2, n_parameters)."""
+        return np.asarray([d.support() for d in self._distributions_list]).T
+
+    def mean(self):
+        return np.asarray([d.mean() for d in self._distributions_list]).T
+
+    def std(self):
+        return np.asarray([d.std() for d in self._distributions_list])
+
+    def cov(self):
+        return np.diag(self.std()) ** 2
+
+    def pdf(self, x: float | np.ndarray) -> float:
+        """
+        Evaluates the probability density function (PDF) of the joint distribution at x.
+
+        Parameters
+        ----------
+        x : float | np.ndarray
+            The point(s) at which to evaluate the PDF. The length of ``x``
+            should match the total number of parameters in the joint distribution.
+
+        Returns
+        -------
+        float
+            The joint probability density of the distribution at ``x``.
+        """
+        x = self._validate_input(x)
+        return np.prod(
+            [d.pdf(xi) for d, xi in zip(self._distributions_list, x, strict=False)],
+            axis=0,
+        )
+
+    def cdf(self, x: float | np.ndarray) -> float:
+        """
+        Evaluates the cumulative distribution function (CDF) of the joint distribution at x.
+
+        Parameters
+        ----------
+        x : float | np.ndarray
+            The point(s) at which to evaluate the CDF. The length of ``x``
+            should match the total number of parameters in the joint distribution.
+
+        Returns
+        -------
+        float
+            The joint cumulative distribution value at ``x``.
+        """
+        x = self._validate_input(x)
+        return np.prod(
+            [d.cdf(xi) for d, xi in zip(self._distributions_list, x, strict=False)],
+            axis=0,
+        )
+
+    def cdf_marginal(self, x, position: int):
+        """Return the marginal cumulative distribution function (CDF) at x."""
+        return self.marginal(position).cdf(x)
+
+    def icdf_marginal(self, q, position: int):
+        """Return the marginal inverse cumulative distribution function (iCDF) at q."""
+        return self.marginal(position).icdf(q)
+
+    def rvs(self, size: int = 1, random_state: int | None = None):
+        """Sample each distribution individually and then compile."""
+        rng = (
+            np.random.default_rng(random_state)
+            if isinstance(random_state, int | np.integer)
+            and not isinstance(random_state, bool)
+            else random_state
+        )
+        all_samples = []
+        for distribution in self._distributions_list:
+            samples = distribution.rvs(size=size, random_state=rng)
+            all_samples.append(samples)
+        return np.column_stack(all_samples)
+
+    def logpdf(self, x: float | np.ndarray) -> float:
+        """
+        Evaluates the log of the joint distribution at a given point.
+
+        Parameters
+        ----------
+        x : float | np.ndarray
+            The point(s) at which to evaluate the distribution. The length of ``x``
+            should match the total number of parameters in the joint distribution.
+
+        Returns
+        -------
+        float
+            The joint log-probability density of the distribution at ``x``.
+        """
+        x = self._validate_input(x)
+        return sum(
+            d.logpdf(xi) for d, xi in zip(self._distributions_list, x, strict=False)
+        )
+
+    def logpdfS1(self, x: float | np.ndarray) -> tuple[float, np.ndarray]:
+        """
+        Evaluates the first derivative of the log of the joint distribution at a given point.
+
+        Parameters
+        ----------
+        x : float | np.ndarray
+            The point(s) at which to evaluate the first derivative. The length of ``x``
+            should match the total number of parameters in the joint distribution.
+
+        Returns
+        -------
+        Tuple[float, np.ndarray]
+            A tuple containing the log-probability density and its first derivative at ``x``.
+        """
+        x = self._validate_input(x)
+
+        log_probs = []
+        derivatives = []
+
+        for distribution, xi in zip(self._distributions_list, x, strict=False):
+            p, dp = distribution.logpdfS1(xi)
+            log_probs.append(p)
+            derivatives.append(dp)
+
+        output = sum(log_probs)
+        doutput = np.asarray(derivatives)
+
+        if doutput.ndim == 1:
+            return output, doutput
+
+        return output, doutput.T
+
+    def __repr__(self) -> str:
+        distributions_repr = "; ".join([repr(d) for d in self._distributions_list])
+        return f"{self.name}(distributions: [{distributions_repr}])"
+
+    def marginal(self, position: int):
+        """Return univariate marginal distribution of parameter with index 'position'."""
+        return self._distributions_list[position]
+
+    def check_consistent_transformation(self, transform: Transformation) -> None:
+        """Independent distributions may use different transformations per dimension."""
+        return
+
+    def _transform(self, transform: Transformation) -> BaseDistribution | None:
+        """Get the transformed distribution in the search space."""
+        if (
+            transform.n_parameters != self._n_parameters
+            or len(transform.transformations) != self._n_parameters
+            or any(t.n_parameters != 1 for t in transform.transformations)
+        ):
+            raise ValueError(
+                "Each marginal in a JointDistribution requires a 1-parameter "
+                f"transformation matching n_parameters ({self._n_parameters})."
+            )
+        return JointDistribution(
+            *[
+                d.get_transformed_distribution(t)
+                for t, d in zip(
+                    transform.transformations, self._distributions_list, strict=True
+                )
+            ]
+        )
+
+
+class MultivariateUniform(JointDistribution):
     """
     Represents a multivariate uniform distribution.
+
+    .. deprecated::
+        ``MultivariateUniform`` is deprecated and will be removed in a future
+        release. Use :class:`JointDistribution` with :class:`Uniform` marginals
+        instead.
 
     Parameters
     ----------
@@ -184,29 +396,22 @@ class MultivariateUniform(BaseMultivariateDistribution):
     """
 
     def __init__(self, bounds: np.ndarray):
+        warnings.warn(
+            "MultivariateUniform is deprecated and will be removed in a future "
+            "release. Use JointDistribution with Uniform marginals instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         bounds = np.asarray(bounds)
-        super().__init__(
-            distribution=stats.uniform,
-            properties={"loc": bounds[0, :], "scale": bounds[1, :] - bounds[0, :]},
-            n_parameters=bounds.shape[1],
-        )
-
-    def marginal(self, position: int):
-        # return univariate uniform distribution
-        return Uniform(
-            lower=self.properties["loc"][position],
-            upper=self.properties["loc"][position] + self.properties["scale"][position],
-        )
-
-    def _transform(self, transform: Transformation) -> BaseDistribution | None:
-        """Get the transformed distribution in the search space."""
-        if all(isinstance(t, ScaledTransformation) for t in transform.transformations):
-            lower = transform.to_search(self.properties["loc"])
-            upper = transform.to_search(
-                self.properties["loc"] + self.properties["scale"]
-            )
-            return MultivariateUniform(bounds=[lower, upper])
-        return None
+        distributions = [
+            Uniform(lower=bounds[0, i], upper=bounds[1, i])
+            for i in range(bounds.shape[1])
+        ]
+        super().__init__(*distributions)
+        self.properties = {
+            "loc": bounds[0, :],
+            "scale": bounds[1, :] - bounds[0, :],
+        }
 
 
 class MultivariateGaussian(BaseMultivariateDistribution):
@@ -416,9 +621,24 @@ class MarginalDistribution(Distribution):
         Get the transformed distribution in the search space, by first transforming the
         parent distribution and then fetching the marginal distribution.
         """
-        transformed_parent_distribution = (
-            self.parent_distribution.get_transformed_distribution(transform)
-        )
+        if isinstance(self.parent_distribution, JointDistribution) and not isinstance(
+            transform, ComposedTransformation
+        ):
+            n_params = self.parent_distribution.n_parameters
+            pos = self._position if self._position >= 0 else self._position + n_params
+            transforms = [
+                transform if i == pos else IdentityTransformation()
+                for i in range(n_params)
+            ]
+            transformed_parent_distribution = (
+                self.parent_distribution.get_transformed_distribution(
+                    ComposedTransformation(transforms)
+                )
+            )
+        else:
+            transformed_parent_distribution = (
+                self.parent_distribution.get_transformed_distribution(transform)
+            )
         return MarginalDistribution(transformed_parent_distribution, self._position)
 
     def __repr__(self) -> str:

@@ -359,7 +359,9 @@ class TestMultivariateParameter:
                 distribution=pybop.MarginalDistribution(distribution1, 0)
             )
 
-        distribution2 = pybop.MultivariateUniform(np.asarray([[0, 0], [1, 2]]))
+        distribution2 = pybop.JointDistribution(
+            pybop.Uniform(0, 1), pybop.Uniform(0, 2)
+        )
         with pytest.raises(
             ValueError,
             match="All MarginalDistributions must share the same parent MultivariateDistribution.",
@@ -393,3 +395,53 @@ class TestMultivariateParameter:
             "Positive particle diffusivity [m2.s-1]",
             "Negative particle diffusivity [m2.s-1]",
         ]
+
+    def test_joint_distribution_as_multivariate_parameters(self):
+        joint = pybop.JointDistribution(
+            pybop.LogNormal(mean_log_x=np.log(0.2), sigma=0.5),
+            pybop.Uniform(lower=0.0, upper=2.0),
+        )
+        # Pass parameters in reverse position order with different transformations
+        params = pybop.Parameters(
+            {
+                "Uniform param": pybop.Parameter(
+                    distribution=pybop.MarginalDistribution(joint, 1),
+                    initial_value=1.0,
+                    transformation=pybop.ScaledTransformation(2.0, -1.0),
+                ),
+                "LogNormal param": pybop.Parameter(
+                    distribution=pybop.MarginalDistribution(joint, 0),
+                    initial_value=0.2,
+                    transformation=pybop.LogTransformation(),
+                ),
+            }
+        )
+
+        # Parameters are reordered to match JointDistribution positions
+        assert params.names == ["LogNormal param", "Uniform param"]
+        assert params.distribution is joint
+
+        # Model-space and transformed-space statistics
+        assert pytest.approx(params.get_mean(transformed=True)) == [
+            np.log(0.2),
+            0.0,
+        ]
+        assert pytest.approx(params.get_std(transformed=True)) == [
+            0.5,
+            2.0 * (2.0 / np.sqrt(12.0)),
+        ]
+        assert pytest.approx(params.get_covariance(transformed=True)) == [
+            [0.25, 0.0],
+            [0.0, (2.0 * 2.0) ** 2 / 12.0],
+        ]
+        bounds = params.get_bounds(transformed=True)
+        np.testing.assert_allclose(bounds["lower"], [-np.inf, -2.0])
+        np.testing.assert_allclose(bounds["upper"], [np.inf, 2.0])
+
+        # Sampling and density evaluation
+        samples = params.sample_from_distribution(n_samples=10, random_state=0)
+        assert samples.shape == (10, 2)
+        assert (samples[:, 0] > 0).all()
+        assert (samples[:, 1] >= 0).all() and (samples[:, 1] <= 2).all()
+        assert params.distribution.pdf(np.asarray([0.2, 1.0])) > 0
+        assert np.isfinite(params.distribution.logpdf(np.asarray([0.2, 1.0])))

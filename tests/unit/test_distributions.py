@@ -12,6 +12,7 @@ from pybop import (
     UnitHyperCube,
 )
 from pybop.parameters.distributions import BaseDistribution
+from pybop.parameters.multivariate_distributions import BaseMultivariateDistribution
 
 
 class TestDistributions:
@@ -49,7 +50,10 @@ class TestDistributions:
 
     @pytest.fixture
     def MultivariateUniform(self):
-        return pybop.MultivariateUniform(np.asarray([[0, 0], [1, 2]]))
+        with pytest.warns(
+            DeprecationWarning, match="MultivariateUniform is deprecated"
+        ):
+            return pybop.MultivariateUniform(np.asarray([[0, 0], [1, 2]]))
 
     @pytest.fixture
     def random_dataset(self, MultivariateGaussian):
@@ -129,6 +133,15 @@ class TestDistributions:
         assert p == Gaussian.logpdf(0.5) + Uniform.logpdf(0.5)
         np.testing.assert_allclose(dp, np.array([0.0, 0.0]), atol=1e-4)
 
+        # Test JointDistribution1.logpdfS1 with 2D batch input
+        p2, dp2 = JointDistribution1.logpdfS1(np.array([[0.5, 0.5], [0.5, 0.5]]))
+        assert dp2.shape == (2, 2)
+        np.testing.assert_allclose(
+            p2,
+            np.full(2, Gaussian.logpdf(0.5) + Uniform.logpdf(0.5)),
+            atol=1e-4,
+        )
+
         # Test JointDistribution.logpdfS1
         p, dp = JointDistribution2.logpdfS1([0.5, 1])
         assert p == Gaussian.logpdf(0.5) + Exponential.logpdf(1)
@@ -153,6 +166,12 @@ class TestDistributions:
             )
 
         # Test JointDistribution with incorrect dimensions
+        with pytest.raises(ValueError, match="Input x must have length 2, got 1"):
+            JointDistribution1.pdf([0.4])
+
+        with pytest.raises(ValueError, match="Input x must have length 2, got 1"):
+            JointDistribution1.cdf([0.4])
+
         with pytest.raises(ValueError, match="Input x must have length 2, got 1"):
             JointDistribution1.logpdf([0.4])
 
@@ -212,7 +231,9 @@ class TestDistributions:
         with pytest.raises(ValueError):
             Exponential.rvs(-1)
 
-    def test_incorrect_composed_distributions(self, Gaussian, Uniform):
+    def test_incorrect_composed_distributions(
+        self, Gaussian, Uniform, MultivariateGaussian
+    ):
         with pytest.raises(
             ValueError, match="All distributions must be instances of BaseDistribution"
         ):
@@ -221,6 +242,165 @@ class TestDistributions:
             ValueError, match="All distributions must be instances of BaseDistribution"
         ):
             pybop.JointDistribution(Gaussian, Uniform, 0.5)
+        with pytest.raises(
+            ValueError,
+            match="All distributions must be univariate instances of BaseDistribution",
+        ):
+            pybop.JointDistribution(Gaussian, MultivariateGaussian)
+
+    def test_joint_distribution_as_multivariate(
+        self, Gaussian, Uniform, Exponential, JointDistribution1
+    ):
+        assert isinstance(JointDistribution1, BaseMultivariateDistribution)
+        assert JointDistribution1.n_parameters == 2
+        assert JointDistribution1.icdf is None
+
+        # Test joint pdf, cdf, and marginal cdf/icdf
+        x = np.asarray([0.5, 0.4])
+        np.testing.assert_allclose(
+            JointDistribution1.pdf(x),
+            Gaussian.pdf(0.5) * Uniform.pdf(0.4),
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.cdf(x),
+            Gaussian.cdf(0.5) * Uniform.cdf(0.4),
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.cdf_marginal(0.5, 0), Gaussian.cdf(0.5)
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.cdf_marginal(0.4, 1), Uniform.cdf(0.4)
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.icdf_marginal(0.5, 0), Gaussian.icdf(0.5)
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.icdf_marginal(0.25, 1), Uniform.icdf(0.25)
+        )
+
+        # Test moments and support
+        np.testing.assert_allclose(
+            JointDistribution1.support(),
+            np.asarray([[-np.inf, 0.0], [np.inf, 1.0]]),
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.mean(),
+            np.asarray([Gaussian.mean(), Uniform.mean()]),
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.std(),
+            np.asarray([Gaussian.std(), Uniform.std()]),
+        )
+        np.testing.assert_allclose(
+            JointDistribution1.cov(),
+            np.diag([Gaussian.std() ** 2, Uniform.std() ** 2]),
+        )
+
+        # Test rvs with integer random_state yields reproducible independent columns
+        joint_u = pybop.JointDistribution(Uniform, pybop.Uniform(0, 1))
+        samples_a = joint_u.rvs(size=20, random_state=42)
+        samples_b = joint_u.rvs(size=20, random_state=42)
+        assert samples_a.shape == (20, 2)
+        np.testing.assert_array_equal(samples_a, samples_b)
+        assert not np.allclose(samples_a[:, 0], samples_a[:, 1])
+
+        # Test MarginalDistribution with JointDistribution as parent
+        marginal_0 = pybop.MarginalDistribution(JointDistribution1, 0)
+        marginal_1 = pybop.MarginalDistribution(JointDistribution1, 1)
+        assert marginal_0.parent_distribution is JointDistribution1
+        assert marginal_1.parent_distribution is JointDistribution1
+        assert marginal_0.position == 0
+        assert marginal_1.position == 1
+        assert pytest.approx(marginal_0.mean()) == Gaussian.mean()
+        assert pytest.approx(marginal_0.std()) == Gaussian.std()
+        assert pytest.approx(marginal_1.mean()) == Uniform.mean()
+        assert pytest.approx(marginal_1.std()) == Uniform.std()
+        assert marginal_1.support() == (0.0, 1.0)
+
+        # Test heterogeneous transformations on JointDistribution and its marginals
+        lognorm = pybop.LogNormal(mean_log_x=np.log(0.5), sigma=0.2)
+        joint_mixed = pybop.JointDistribution(lognorm, Gaussian)
+        composed = ComposedTransformation(
+            [LogTransformation(), ScaledTransformation(2.0, -1.0)]
+        )
+        t_joint = joint_mixed.get_transformed_distribution(composed)
+        assert isinstance(t_joint, pybop.JointDistribution)
+        assert pytest.approx(t_joint.mean()) == [np.log(0.5), 2.0 * (0.5 - 1.0)]
+        assert pytest.approx(t_joint.std()) == [0.2, 2.0]
+
+        # Single-parameter transformation via MarginalDistribution should not fail
+        # on unrelated marginals of a JointDistribution
+        t_m0 = pybop.MarginalDistribution(joint_mixed, 0).get_transformed_distribution(
+            LogTransformation()
+        )
+        assert pytest.approx(t_m0.mean()) == np.log(0.5)
+        assert pytest.approx(t_m0.std()) == 0.2
+
+        t_m1 = pybop.MarginalDistribution(joint_mixed, 1).get_transformed_distribution(
+            ScaledTransformation(2.0, -1.0)
+        )
+        assert pytest.approx(t_m1.mean()) == 2.0 * (0.5 - 1.0)
+        assert pytest.approx(t_m1.std()) == 2.0
+
+        # Incompatible transformation on a marginal still raises TypeError
+        with pytest.raises(
+            TypeError,
+            match="The transformation of a Gaussian distribution by a "
+            "LogTransformation is undefined or not yet implemented.",
+        ):
+            pybop.MarginalDistribution(joint_mixed, 1).get_transformed_distribution(
+                LogTransformation()
+            )
+
+        # Negative marginal index transforms the corresponding marginal properly
+        t_m_neg = pybop.MarginalDistribution(
+            joint_mixed, -1
+        ).get_transformed_distribution(ScaledTransformation(2.0, -1.0))
+        assert t_m_neg.position == -1
+        assert pytest.approx(t_m_neg.mean()) == 2.0 * (0.5 - 1.0)
+        assert pytest.approx(t_m_neg.std()) == 2.0
+        with pytest.raises(
+            TypeError,
+            match="The transformation of a Gaussian distribution by a "
+            "LogTransformation is undefined or not yet implemented.",
+        ):
+            pybop.MarginalDistribution(joint_mixed, -1).get_transformed_distribution(
+                LogTransformation()
+            )
+
+        # Mismatched transformation length or multi-parameter sub-transforms raise ValueError
+        joint_u = pybop.JointDistribution(
+            pybop.Uniform(0.0, 2.0), pybop.Uniform(1.0, 5.0)
+        )
+        for bad_transform in [
+            ComposedTransformation([ScaledTransformation(2.0, 0.0)]),
+            ComposedTransformation([ScaledTransformation(2.0, 0.0)] * 3),
+            UnitHyperCube(np.array([0.0, 1.0]), np.array([2.0, 5.0])),
+            ScaledTransformation([0.5, 0.25], [0.0, -1.0], 2),
+            ComposedTransformation(
+                [UnitHyperCube(np.array([0.0, 1.0]), np.array([2.0, 5.0]))]
+            ),
+        ]:
+            with pytest.raises(ValueError, match="1-parameter transformation"):
+                joint_u.get_transformed_distribution(bad_transform)
+
+        # Identity transformation returns the same JointDistribution
+        assert (
+            joint_mixed.get_transformed_distribution(IdentityTransformation())
+            is joint_mixed
+        )
+
+        # Single uniform transform applied to compatible JointDistribution
+        t_scaled = JointDistribution1.get_transformed_distribution(
+            ScaledTransformation(2.0, 0.0)
+        )
+        assert isinstance(t_scaled, pybop.JointDistribution)
+        assert pytest.approx(t_scaled.mean()) == [1.0, 1.0]
+
+        # Empty / None JointDistribution
+        empty_joint = pybop.JointDistribution(None)
+        assert empty_joint.n_parameters == 0
+        assert isinstance(empty_joint, BaseMultivariateDistribution)
 
     def test_multivariate_distributions(
         self,
@@ -271,8 +451,13 @@ class TestDistributions:
         "bounds", [np.array([[1, 2], [4, 5]]), np.array([[0, -1], [2, 3]])]
     )
     def test_multivariate_uniform(self, bounds):
-        # Multivariate uniform distribution
-        dist = pybop.MultivariateUniform(bounds=bounds)
+        # Multivariate uniform distribution (deprecated in favour of JointDistribution)
+        with pytest.warns(
+            DeprecationWarning, match="MultivariateUniform is deprecated"
+        ):
+            dist = pybop.MultivariateUniform(bounds=bounds)
+        assert isinstance(dist, pybop.JointDistribution)
+        assert isinstance(dist, BaseMultivariateDistribution)
 
         # check bounds set correctly
         support = dist.support()
@@ -287,6 +472,17 @@ class TestDistributions:
         assert pytest.approx(bounds0[1]) == bounds[1, 0]
         assert pytest.approx(bounds1[0]) == bounds[0, 1]
         assert pytest.approx(bounds1[1]) == bounds[1, 1]
+
+        # Joint pdf, logpdf, cdf, and covariance match independent Uniforms
+        mid = 0.5 * (bounds[0, :] + bounds[1, :])
+        expected_pdf = 1.0 / np.prod(bounds[1, :] - bounds[0, :])
+        assert pytest.approx(dist.pdf(mid)) == expected_pdf
+        assert pytest.approx(dist.logpdf(mid)) == np.log(expected_pdf)
+        assert pytest.approx(dist.cdf(mid)) == 0.25
+        np.testing.assert_allclose(
+            dist.cov(),
+            np.diag((bounds[1, :] - bounds[0, :]) ** 2 / 12.0),
+        )
 
     @pytest.mark.parametrize("X", [np.array([1.5, 0.9]), np.array([1.5, -0.9])])
     def test_multivariate_log_normal(self, X):

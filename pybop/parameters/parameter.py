@@ -10,12 +10,12 @@ from numpy.typing import NDArray
 
 from pybop.parameters.distributions import (
     BaseDistribution,
-    JointDistribution,
     Unbounded,
     Uniform,
 )
 from pybop.parameters.multivariate_distributions import (
     BaseMultivariateDistribution,
+    JointDistribution,
     MarginalDistribution,
 )
 from pybop.transformation.base_transformation import Transformation
@@ -243,12 +243,13 @@ class Parameters:
 
     def _update_attributes(self):
         """
-        Method to determine whether to construct a JointDistribution or a MultivariateDistribution
-        and to set up the distribution.
+        Method to set up the multivariate distribution for the parameters, either
+        from shared MarginalDistributions or by combining independent parameter
+        distributions into a JointDistribution.
 
         Multivariate distributions are passed to individual parameters via the corresponding
         marginal distribution. The pybop.MarginalDistribution class retains the underlying
-        pybop.MultivariateDistribution in the parent_distribution property.
+        pybop.BaseMultivariateDistribution in the parent_distribution property.
         """
         self._transformation = self.construct_transformation()
 
@@ -496,8 +497,8 @@ class Parameters:
     @property
     def distribution(
         self,
-    ) -> BaseMultivariateDistribution | JointDistribution | None:
-        """Return the joint or multivariate distribution."""
+    ) -> BaseMultivariateDistribution | None:
+        """Return the multivariate distribution."""
         return self._distribution
 
     def get_initial_values(self, transformed: bool = False) -> NDArray[np.floating]:
