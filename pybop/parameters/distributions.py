@@ -201,6 +201,10 @@ class BaseDistribution:
         return NotImplementedError
 
     @property
+    def n_parameters(self) -> int:
+        return self._n_parameters
+
+    @property
     def name(self):
         return self.__class__.__name__
 
@@ -481,132 +485,3 @@ class Exponential(Distribution):
     def _dlogpdf_dx(self, x):
         """Evaluates the first derivative of the log exponential distribution at x."""
         return -1 / self.properties["scale"] * np.ones_like(x)
-
-
-class JointDistribution(BaseDistribution):
-    """
-    Represents a joint distribution composed of multiple distributions.
-
-    Parameters
-    ----------
-    distributions : BaseDistribution
-        One or more distributions to combine into a joint distribution.
-    """
-
-    def __init__(self, *distributions: BaseDistribution):
-        super().__init__()
-
-        if all(distribution is None for distribution in distributions):
-            return
-
-        for distribution in distributions:
-            if not isinstance(distribution, BaseDistribution):
-                raise ValueError(
-                    "All distributions must be instances of BaseDistribution. "
-                    f"Received {distribution}"
-                )
-
-        self._n_parameters = len(distributions)
-        self._distributions_list: list[BaseDistribution] = list(distributions)
-
-    def support(self) -> np.ndarray:
-        """Return the support as a numpy array of dimensions (2, n_parameters)."""
-        return np.asarray([d.support() for d in self._distributions_list]).T
-
-    def mean(self):
-        return np.asarray([d.mean() for d in self._distributions_list]).T
-
-    def std(self):
-        return np.asarray([d.std() for d in self._distributions_list])
-
-    def cov(self):
-        return np.diag(self.std()) ** 2
-
-    def rvs(self, size: int = 1, random_state: int | None = None):
-        """Sample each distribution individually and then compile."""
-        all_samples = []
-        for distribution in self._distributions_list:
-            samples = distribution.rvs(size=size, random_state=random_state)
-            all_samples.append(samples)
-        return np.column_stack(all_samples)
-
-    def logpdf(self, x: float | np.ndarray) -> float:
-        """
-        Evaluates the log of the joint distribution at a given point.
-
-        Parameters
-        ----------
-        x : float | np.ndarray
-            The point(s) at which to evaluate the distribution. The length of `x`
-            should match the total number of parameters in the joint distribution.
-
-        Returns
-        -------
-        float
-            The joint log-probability density of the distribution at `x`.
-        """
-        if len(x) != self._n_parameters:
-            raise ValueError(
-                f"Input x must have length {self._n_parameters}, got {len(x)}"
-            )
-
-        return sum(
-            d.logpdf(x) for d, x in zip(self._distributions_list, x, strict=False)
-        )
-
-    def logpdfS1(self, x: float | np.ndarray) -> tuple[float, np.ndarray]:
-        """
-        Evaluates the first derivative of the log of the joint distribution at a given point.
-
-        Parameters
-        ----------
-        x : float | np.ndarray
-            The point(s) at which to evaluate the first derivative. The length of `x`
-            should match the total number of parameters in the joint distribution.
-
-        Returns
-        -------
-        Tuple[float, np.ndarray]
-            A tuple containing the log-probability density and its first derivative at `x`.
-        """
-        if len(x) != self._n_parameters:
-            raise ValueError(
-                f"Input x must have length {self._n_parameters}, got {len(x)}"
-            )
-
-        log_probs = []
-        derivatives = []
-
-        for distribution, xi in zip(self._distributions_list, x, strict=False):
-            p, dp = distribution.logpdfS1(xi)
-            log_probs.append(p)
-            derivatives.append(dp)
-
-        output = sum(log_probs)
-        doutput = np.asarray(derivatives)
-
-        if doutput.ndim == 1:
-            return output, doutput
-
-        return output, doutput.T
-
-    def __repr__(self) -> str:
-        distributions_repr = "; ".join([repr(d) for d in self._distributions_list])
-        return f"{self.name}(distributions: [{distributions_repr}])"
-
-    def marginal(self, position: int):
-        return self._distributions_list[position]
-
-    def _transform(self, transform: Transformation) -> BaseDistribution | None:
-        """Get the transformed distribution in the search space."""
-        list_of_transforms = []
-        for t, d in zip(
-            transform.transformations, self._distributions_list, strict=False
-        ):
-            transformed_dist = d.get_transformed_distribution(t)
-            if transformed_dist is None:
-                return None
-            else:
-                list_of_transforms.append(transformed_dist)
-
-        return JointDistribution(*list_of_transforms)
