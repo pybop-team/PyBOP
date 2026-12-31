@@ -2,6 +2,8 @@
 
 ## Features
 
+- [#1066](https://github.com/pybop-team/PyBOP/pull/1066) - Adds an SPM integration test for fitting particle radius and diffusivity together.
+
 ## Optimisations
 
 ## Bug Fixes
