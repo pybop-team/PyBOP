@@ -61,6 +61,44 @@ class TestModelAndExperimentChanges:
                     spatial_options[option][key] = value
         return spatial_options
 
+    def test_joint_radius_and_diffusivity_fit(self, model, spatial_options):
+        # Use opposite electrodes to reduce coupling through the diffusion time R²/D.
+        parameter_values = pybamm.ParameterValues("Chen2020")
+        parameter_values["Current function [A]"] = 5.0
+        radius = "Negative particle radius [m]"
+        diffusivity = "Positive particle diffusivity [m2.s-1]"
+        truth = {name: parameter_values[name] for name in (radius, diffusivity)}
+        t_eval = np.linspace(0, 900, 31)
+        solution = pybamm.Simulation(
+            model,
+            parameter_values=parameter_values,
+            solver=pybop.pybamm.RecommendedSolver(),
+            **spatial_options,
+        ).solve(t_eval, t_interp=t_eval)
+        dataset = pybop.import_pybamm_solution(solution)
+
+        # Scale both search coordinates to [0, 1] despite their different units.
+        for name, factor in [(radius, 0.8), (diffusivity, 1.2)]:
+            bounds = [0.7 * truth[name], 1.3 * truth[name]]
+            parameter_values[name] = pybop.Parameter(
+                bounds=bounds,
+                initial_value=factor * truth[name],
+                transformation=pybop.UnitHyperCube(*bounds),
+            )
+        simulator = pybop.pybamm.Simulator(
+            model, parameter_values=parameter_values, protocol=t_eval, **spatial_options
+        )
+        problem = pybop.Problem(simulator, pybop.RootMeanSquaredError(dataset))
+        options = pybop.SciPyMinimizeOptions(
+            method="Nelder-Mead", jac=False, maxiter=100
+        )
+        result = pybop.SciPyMinimize(problem, options=options).run()
+
+        assert result.best_cost < 1e-5  # 10 microvolts for noise-free data
+        # An absolute tolerance would mask errors in a diffusivity of order 1e-15.
+        for name, value in truth.items():
+            assert result.best_inputs[name] == pytest.approx(value, rel=0.01, abs=0)
+
     def test_changing_experiment(self, parameters_and_inputs, model, spatial_options):
         parameters, inputs = parameters_and_inputs
         # Change the experiment and check that the results are different.
